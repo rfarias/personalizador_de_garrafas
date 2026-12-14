@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monte sua garrafa personalizada</title>
+<meta name="claude:search" content="Visualizador de garrafas térmicas personalizadas. A pessoa escolhe cor e tamanho em um catálogo, digita um nome de até 20 caracteres e escolhe um símbolo opcional, e vê na hora a garrafa com a gravação. Visual limpo e claro, pensado para celular, com botão para fazer o pedido.">
+<style>
+:root{--bg:#faf8f6;--card:#fff;--ink:#231f20;--mut:#7b7370;--line:#e8e2dd;--acc:#0e6b6b;--acc2:#0b5656;--r:16px}
+@media(prefers-color-scheme:dark){:root{--bg:#171515;--card:#222020;--ink:#f3eeea;--mut:#a39b96;--line:#38342f;--acc:#3fb7b0;--acc2:#6fd0ca}}
+@font-face{font-family:"Gravura";src:url(poppins-light.woff) format("woff");font-weight:300}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 56px}
+.top{text-align:center;padding:14px 0 6px}
+.top small{letter-spacing:.14em;text-transform:uppercase;color:var(--acc);font-weight:600;font-size:12px}
+.top h1{font-size:28px;line-height:1.15;margin:6px 0 6px;font-weight:700;letter-spacing:-.01em}
+.top p{margin:0 auto;color:var(--mut);max-width:520px;font-size:15px;line-height:1.45}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:18px 0 6px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:500}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:14px}
+@media(min-width:640px){.grid{grid-template-columns:repeat(3,1fr);gap:16px}}
+@media(min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px 10px 12px;text-align:center;transition:transform .15s,box-shadow .15s}
+.card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.08)}
+.card .ph{height:210px;display:flex;align-items:flex-end;justify-content:center;background:#fcfcfc;border-radius:12px;padding:8px}
+.card img{max-height:100%;max-width:100%;object-fit:contain;display:block}
+.card b{display:block;margin-top:10px;font-size:15px}
+.card span{font-size:13px;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
+.dot{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.18);display:inline-block}
+.hint{text-align:center;color:var(--mut);font-size:13px;margin-top:22px}
+</style>
+<div id="catalog" class="wrap">
+  <div class="top">
+    <small>Garrafas térmicas</small>
+    <h1>Veja como fica a sua garrafa</h1>
+    <p>Escolha a cor e o tamanho, digite o nome e, se quiser, um símbolo. A prévia aparece na hora.</p>
+  </div>
+  <div class="chips" id="sizeChips" role="group" aria-label="Filtrar por tamanho"></div>
+  <div class="grid" id="grid"></div>
+  <p class="hint">Fotos oficiais Faster. A gravação na prévia é uma simulação.</p>
+</div>
+
+<style>
+#editor{display:none}
+.ed{display:grid;gap:18px;grid-template-columns:1fr}
+@media(min-width:820px){.ed{grid-template-columns:minmax(300px,1fr) 1fr;align-items:start}}
+.back{background:none;border:0;color:var(--acc);font-weight:600;padding:6px 0;font-size:15px}
+.stage{background:#fcfcfc;border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;justify-content:center;align-items:center;min-height:420px;position:sticky;top:8px}
+.stage canvas{max-width:100%;height:auto;display:block}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.panel h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0 0 8px;font-weight:600}
+.panel section+section{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.field{position:relative}
+.field input{width:100%;font-size:18px;padding:13px 54px 13px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);outline:none}
+.field input:focus{border-color:var(--acc)}
+.cnt{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--mut)}
+.sw{display:flex;flex-wrap:wrap;gap:10px}
+.sw button{width:34px;height:34px;border-radius:50%;border:2px solid transparent;outline:1px solid rgba(0,0,0,.18);outline-offset:-1px;padding:0}
+.sw button[aria-pressed=true]{border-color:var(--bg);box-shadow:0 0 0 2.5px var(--acc)}
+.sel{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:14px;color:var(--mut)}
+.symrow{display:flex;gap:10px;align-items:center}
+.symbtn{flex:1;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 14px;text-align:left;display:flex;align-items:center;gap:12px;font-size:15px}
+.symbtn .ic{width:34px;height:34px;flex:none}
+.clear{border:0;background:none;color:var(--mut);text-decoration:underline;font-size:14px;padding:6px}
+.cta{display:block;width:100%;text-align:center;background:var(--acc);color:#fff;border:0;border-radius:14px;padding:15px;font-size:17px;font-weight:600;text-decoration:none;margin-top:4px}
+.cta:hover{background:var(--acc2)}
+.fine{font-size:12.5px;color:var(--mut);margin:10px 0 0;line-height:1.4;text-align:center}
+.mk{background:var(--ink);-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+</style>
+<div id="editor" class="wrap">
+  <button class="back" id="back">← Voltar ao catálogo</button>
+  <div class="ed">
+    <div class="stage"><canvas id="cv" aria-label="Prévia da garrafa personalizada"></canvas><span class="mfine">Simulação ilustrativa da gravação</span></div>
+    <div class="panel">
+      <section>
+        <h2>1 · Nome (até 20 letras)</h2>
+        <div class="field"><input id="name" maxlength="20" placeholder="Ex.: Maria Souza" autocomplete="off" autocapitalize="words" spellcheck="false"><span class="cnt" id="cnt">0/20</span></div>
+      </section>
+      <section>
+        <h2>2 · Símbolo (opcional)</h2>
+        <div class="symrow">
+          <button class="symbtn" id="symOpen"><span class="ic" id="symIc"></span><span id="symTxt">Sem símbolo, só o nome</span></button>
+          <button class="clear" id="symClr" hidden>Remover</button>
+        </div>
+      </section>
+      <section>
+        <h2>Cor</h2>
+        <div class="sw" id="sw"></div>
+        <div class="sel"><span id="colName"></span></div>
+      </section>
+      <section>
+        <h2>Tamanho</h2>
+        <div class="chips" style="justify-content:flex-start;margin:0" id="szChips"></div>
+      </section>
+      <section>
+        <button class="cta" id="wa" type="button">Quero minha garrafa</button>
+        <p class="fine">Simulação ilustrativa. Posição e tamanho seguem o padrão das nossas gravações, mas o resultado final pode variar levemente.</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<style>
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;z-index:20;align-items:flex-end;justify-content:center}
+#sheet.on{display:flex}
+.sh{background:var(--bg);width:100%;max-width:760px;height:88vh;border-radius:20px 20px 0 0;display:flex;flex-direction:column;overflow:hidden}
+.shh{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px}
+.shh b{font-size:17px}
+.shh button{border:0;background:var(--card);border-radius:999px;width:34px;height:34px;font-size:18px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 10px;scrollbar-width:thin}
+.tabs button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 13px;font-size:14px;white-space:nowrap}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.srch{padding:0 16px 8px}
+.srch input{width:100%;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.ig{flex:1;overflow-y:auto;padding:4px 12px 24px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-content:start}
+@media(min-width:560px){.ig{grid-template-columns:repeat(6,1fr)}}
+.ib{position:relative;aspect-ratio:1;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:0}
+.ib[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.ib .mk{position:absolute;inset:8px}
+.ib i{position:absolute;right:5px;bottom:2px;font-style:normal;font-size:10px;color:#777}
+.none{grid-column:1/-1;text-align:center;color:var(--mut);padding:24px;font-size:14px}
+</style>
+<style>
+#order{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:30;align-items:center;justify-content:center;padding:12px}
+#order.on{display:flex}
+.ob{background:var(--bg);width:100%;max-width:440px;max-height:94vh;max-height:94dvh;overflow-y:auto;border-radius:20px;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.ob h3{margin:0 0 4px;font-size:19px}
+.ob .sub{margin:0 0 12px;color:var(--mut);font-size:14px;line-height:1.4}
+.ob img{display:block;width:100%;max-height:46vh;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:14px;-webkit-touch-callout:default}
+.step{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;font-size:14.5px;line-height:1.4}
+.step b.n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px}
+.obtn{display:block;width:100%;text-align:center;border-radius:12px;padding:12px;font-size:15px;font-weight:600;margin-top:8px;text-decoration:none;border:1.5px solid var(--line);background:var(--card)}
+.obtn.go{background:#1fa855;border-color:#1fa855;color:#fff;font-size:16px;padding:14px}
+.okmsg{color:var(--acc);font-size:13px;margin-top:6px;min-height:1em}
+.ox{float:right;border:0;background:var(--card);border-radius:999px;width:34px;height:34px;font-size:17px}
+</style>
+<div id="order" role="dialog" aria-modal="true" aria-label="Enviar pedido">
+  <div class="ob">
+    <button class="ox" id="oX" aria-label="Fechar">✕</button>
+    <h3>Sua garrafa está pronta!</h3>
+    <p class="sub">Envie a foto e o resumo para a Lety no WhatsApp.</p>
+    <img id="oImg" alt="Foto da sua garrafa personalizada com o resumo do pedido">
+    <div class="step"><b class="n">1</b><div><b>Salve a foto:</b> toque e segure na imagem e escolha “Salvar” (no computador, clique com o botão direito).<button class="obtn" id="oCopy" type="button" hidden>Copiar foto</button><div class="okmsg" id="oMsg"></div></div></div>
+    <div class="step"><b class="n">2</b><div style="flex:1"><b>Abra o WhatsApp:</b> a mensagem com o resumo já vai pronta. Depois é só anexar a foto salva.<a class="obtn go" id="oGo" href="#" target="_blank" rel="noopener">Abrir WhatsApp</a></div></div>
+    <p class="sub" style="margin:14px 0 0;font-size:13px">Não abriu? Copie a mensagem e envie para a Lety no WhatsApp <b>(88) 99203-6324</b>.</p>
+    <button class="obtn" id="oTxt" type="button">Copiar mensagem</button><div class="okmsg" id="tMsg"></div>
+  </div>
+</div>
+<div id="sheet" role="dialog" aria-modal="true" aria-label="Escolher símbolo">
+  <div class="sh">
+    <div class="shh"><b>Escolha um símbolo</b><button id="shX" aria-label="Fechar">✕</button></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="srch"><input id="q" inputmode="numeric" placeholder="Buscar pelo número do catálogo (ex.: 512)"></div>
+    <div class="ig" id="ig"></div>
+  </div>
+</div>
+
+<style>
+/* ===== celular ===== */
+.mfine{display:none}
+@media(max-width:819px){
+  .wrap{padding:12px 12px 40px}
+  .top{padding:6px 0 0}
+  .top h1{font-size:23px}
+  .top p{font-size:14px}
+  #sizeChips{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;margin:14px -12px 4px;padding:0 12px 4px;scrollbar-width:none}
+  #sizeChips::-webkit-scrollbar{display:none}
+  .chip{flex:none;padding:8px 14px}
+  .grid{gap:10px;margin-top:10px}
+  .card{padding:8px 8px 10px;border-radius:14px}
+  .card .ph{height:min(46vw,200px);padding:4px}
+  .card b{margin-top:6px;font-size:14px}
+  #editor.wrap{padding:4px 0 calc(96px + env(safe-area-inset-bottom))}
+  #editor .back{padding:8px 14px;font-size:15px}
+  .ed{display:block}
+  .ed>*{min-width:0}
+  body{overflow-x:clip}
+  .stage{position:sticky;top:0;z-index:10;border-radius:0;border-left:0;border-right:0;min-height:0;padding:6px 0 4px;flex-direction:column;box-shadow:0 6px 14px -10px rgba(0,0,0,.25)}
+  .mfine{display:block;font-size:11.5px;color:#8a837f;margin-top:2px;text-align:center}
+  .panel{border:0;border-radius:0;background:transparent;padding:14px 14px 0}
+  .panel section+section{margin-top:14px;padding-top:14px}
+  .sw{flex-wrap:nowrap;overflow-x:auto;padding:4px 2px 6px;scrollbar-width:none}
+  .sw::-webkit-scrollbar{display:none}
+  .sw button{flex:none;width:38px;height:38px}
+  #szChips{flex-wrap:nowrap}
+  #szChips .chip{flex:1;padding:9px 0;font-size:14px}
+  .panel section:last-child{position:fixed;left:0;right:0;bottom:0;z-index:15;margin:0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))!important;box-shadow:0 -6px 18px rgba(0,0,0,.08)}
+  .panel section:last-child .fine{display:none}
+  .cta{margin:0;padding:14px;font-size:16px}
+  .sh{height:88dvh;max-height:88vh}
+  .ig{grid-template-columns:repeat(4,1fr)}
+  body.typing .stage canvas{height:24vh!important;width:auto!important}
+  body.typing .mfine,body.typing .panel section:last-child{display:none}
+}
+</style>
+<script>
+// ====== CONFIGURAÇÃO ======
+// Número do WhatsApp com DDI e DDD, só dígitos (ex.: "5588999999999"). Vazio = o WhatsApp pergunta o contato.
+var WA_NUMBER = "5588992036324";
+var LOJA = "Lety Canecas";
+
+var SIZES=[500,650,950,1100];
+// dark:1 = garrafa clara, gravação sai em grafite
+var COLORS=[
+ {id:"lotus",n:"Lótus",hex:"#eeecf1",dark:1},
+ {id:"areia",n:"Areia",hex:"#d9d3cc",dark:1},
+ {id:"bela",n:"Bela",hex:"#e6d6e8",dark:1},
+ {id:"duna",n:"Duna",hex:"#ad7f78"},
+ {id:"pitaya",n:"Pitaya",hex:"#b3307a"},
+ {id:"papoula",n:"Papoula",hex:"#a0402f"},
+ {id:"solaris",n:"Solaris",hex:"#de8045"},
+ {id:"brisa",n:"Brisa",hex:"#a48ed3"},
+ {id:"acqua",n:"Acqua",hex:"#a6abde"},
+ {id:"marino",n:"Marino",hex:"#2b3067"},
+ {id:"preta",n:"Preta",hex:"#252528"}
+];
+// proporções medidas nas fotos do catálogo (mesma escala): largura do corpo e altura total
+var GEO={500:{w:90,h:308,sh:.10},650:{w:89,h:369,sh:.10},950:{w:110,h:404,sh:.22},1100:{w:114,h:426,sh:.24}};
+var MAXH=426;
+
+var CATS=[["Corações",[1]],["Animais",[2,3,4]],["Profissões",[5,6]],["Religioso",[7]],["Academia",[8]],["Música",[9]],["Esportes",[10]],["Praia",[11]],["Times",[12]],["Astros",[13]],["Flores",[14]],["Frutas",[15]],["Jogos",[16]],["Séries e filmes",[17]],["Animes",[18]],["Disney",[19]],["Família",[20]],["Variados",[21,22]],["Nordeste",[23]],["Amor",[24,25]],["Casais",[26]],["Princesas",[27]],["Desenhos",[28]],["Bob Esponja",[29]],["Minecraft e Minions",[30]],["Flork e pets",[31]],["Pets e heróis",[32]]];
+function iconsOfPage(p){var s=p<=22?(p-1)*24+1:721+(p-23)*24,a=[];for(var i=0;i<24;i++)a.push({id:s+i,p:p,r:Math.floor(i/6),c:i%6});return a}
+var ALL=[];for(var p=1;p<=32;p++)ALL=ALL.concat(iconsOfPage(p));
+function spr(p){return "sprites/s"+(p<10?"0":"")+p+".png"}
+function maskStyle(ic){return "-webkit-mask-image:url("+spr(ic.p)+");mask-image:url("+spr(ic.p)+");-webkit-mask-size:600% 400%;mask-size:600% 400%;-webkit-mask-position:"+(ic.c*20)+"% "+(ic.r*33.3333)+"%;mask-position:"+(ic.c*20)+"% "+(ic.r*33.3333)+"%"}
+function $(i){return document.getElementById(i)}
+var st={color:"preta",size:950,name:"",icon:null,sizeFilter:0};
+function colorOf(id){return COLORS.filter(function(c){return c.id===id})[0]}
+
+// ---------- cores ----------
+function rgb(h){h=h.replace("#","");return[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
+function mix(c,t,k){return"rgb("+c.map(function(v,i){return Math.round(v+(t[i]-v)*k)}).join(",")+")"}
+function sh(c,k){return k<0?mix(c,[0,0,0],-k):mix(c,[255,255,255],k)}
+function rgba(c,a){return"rgba("+c.join(",")+","+a+")"}
+
+// textura fosca (pintura eletrostática)
+var NOISE=null;
+function noise(){if(NOISE)return NOISE;var c=document.createElement("canvas");c.width=c.height=96;var x=c.getContext("2d"),d=x.createImageData(96,96);for(var i=0;i<d.data.length;i+=4){var v=Math.random()*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}x.putImageData(d,0,0);NOISE=c;return c}
+
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath()}
+function hGrad(ctx,x,w,c,stops){var g=ctx.createLinearGradient(x,0,x+w,0);stops.forEach(function(s){g.addColorStop(s[0],sh(c,s[1]))});return g}
+var CYL=[[0,-.34],[.07,-.14],[.24,.10],[.38,.06],[.62,-.02],[.86,-.17],[1,-.36]];
+
+// Fotos oficiais da Faster vistas pela face da gravação + medidas do corpo (px na foto)
+var PH={"acqua_1100":{"W":446,"H":900,"cx":223.3,"bw":212.9,"top":194.8,"bottom":847.5},"acqua_500":{"W":514,"H":900,"cx":257.1,"bw":245.4,"top":139.5,"bottom":839.1},"acqua_650":{"W":432,"H":900,"cx":215.8,"bw":205.9,"top":127.4,"bottom":848.5},"acqua_950":{"W":477,"H":900,"cx":238.8,"bw":227.5,"top":210.3,"bottom":843.9},"areia_1100":{"W":445,"H":900,"cx":222.8,"bw":212.4,"top":196.4,"bottom":847.6},"areia_500":{"W":514,"H":900,"cx":257.1,"bw":245.4,"top":139.5,"bottom":839.1},"areia_650":{"W":436,"H":900,"cx":218.5,"bw":208.1,"top":119.4,"bottom":848.2},"areia_950":{"W":482,"H":900,"cx":241.5,"bw":230.2,"top":201.6,"bottom":842.7},"bela_1100":{"W":450,"H":900,"cx":225.7,"bw":215.3,"top":186.3,"bottom":846.4},"bela_500":{"W":522,"H":900,"cx":261.4,"bw":249.1,"top":127.9,"bottom":838.0},"bela_650":{"W":431,"H":900,"cx":216.1,"bw":205.8,"top":128.0,"bottom":848.8},"bela_950":{"W":481,"H":900,"cx":240.8,"bw":229.4,"top":204.1,"bottom":842.9},"brisa_1100":{"W":444,"H":900,"cx":221.8,"bw":212.0,"top":197.0,"bottom":847.0},"brisa_650":{"W":430,"H":900,"cx":214.9,"bw":205.0,"top":130.7,"bottom":848.7},"brisa_950":{"W":476,"H":900,"cx":238.2,"bw":227.5,"top":209.5,"bottom":843.1},"duna_1100":{"W":450,"H":900,"cx":225.2,"bw":214.9,"top":187.6,"bottom":846.5},"duna_500":{"W":519,"H":900,"cx":260.0,"bw":247.7,"top":132.7,"bottom":838.8},"duna_650":{"W":426,"H":900,"cx":213.7,"bw":203.4,"top":137.5,"bottom":849.9},"duna_950":{"W":480,"H":900,"cx":239.8,"bw":228.9,"top":205.4,"bottom":842.8},"lotus_1100":{"W":450,"H":900,"cx":225.2,"bw":214.9,"top":187.6,"bottom":846.5},"lotus_500":{"W":519,"H":900,"cx":259.7,"bw":247.9,"top":131.3,"bottom":838.0},"lotus_650":{"W":438,"H":899,"cx":219.5,"bw":209,"top":115.0,"bottom":847},"lotus_950":{"W":485,"H":900,"cx":242.6,"bw":231.7,"top":197.4,"bottom":842.6},"marino_1100":{"W":443,"H":900,"cx":221.8,"bw":211.5,"top":199.5,"bottom":847.9},"marino_500":{"W":505,"H":900,"cx":252.8,"bw":240.6,"top":154.7,"bottom":840.6},"marino_650":{"W":426,"H":900,"cx":213.2,"bw":203.3,"top":137.7,"bottom":849.7},"marino_950":{"W":472,"H":900,"cx":236.6,"bw":225.2,"top":216.8,"bottom":843.9},"papoula_1100":{"W":445,"H":900,"cx":223.0,"bw":212.6,"top":195.8,"bottom":847.6},"papoula_500":{"W":516,"H":900,"cx":258.0,"bw":246.3,"top":136.3,"bottom":838.4},"papoula_650":{"W":431,"H":900,"cx":215.6,"bw":205.7,"top":128.2,"bottom":848.6},"papoula_950":{"W":476,"H":900,"cx":238.5,"bw":227.2,"top":211.2,"bottom":843.9},"pitaya_1100":{"W":444,"H":900,"cx":222.1,"bw":212.2,"top":196.3,"bottom":846.9},"pitaya_500":{"W":509,"H":900,"cx":254.4,"bw":242.7,"top":147.9,"bottom":839.8},"pitaya_650":{"W":432,"H":900,"cx":216.1,"bw":206.2,"top":126.3,"bottom":848.5},"pitaya_950":{"W":478,"H":900,"cx":239.0,"bw":228.2,"top":207.5,"bottom":843.0},"preta_1100":{"W":442,"H":900,"cx":221.6,"bw":211.2,"top":200.4,"bottom":847.9},"preta_500":{"W":512,"H":900,"cx":256.4,"bw":244.2,"top":143.6,"bottom":839.7},"preta_650":{"W":429,"H":900,"cx":214.7,"bw":204.8,"top":131.5,"bottom":848.8},"preta_950":{"W":474,"H":900,"cx":236.8,"bw":226.0,"top":214.6,"bottom":844.0},"solaris_1100":{"W":448,"H":900,"cx":224.0,"bw":214.1,"top":190.1,"bottom":846.5},"solaris_500":{"W":512,"H":900,"cx":256.7,"bw":244.5,"top":142.6,"bottom":839.6},"solaris_650":{"W":435,"H":900,"cx":217.6,"bw":207.7,"top":121.2,"bottom":848.6},"solaris_950":{"W":478,"H":900,"cx":239.0,"bw":228.2,"top":207.5,"bottom":843.0}};
+function has(c,s){return !!PH[c+"_"+s]}
+function phSrc(c,s){return "ph/"+c+"_"+s+".jpg"}
+
+// ---------- catálogo ----------
+var DPR=Math.min(window.devicePixelRatio||1,3);
+function buildChips(){
+  var h='<button class="chip" aria-pressed="'+(st.sizeFilter===0)+'" data-s="0">Todos</button>';
+  SIZES.forEach(function(s){h+='<button class="chip" aria-pressed="'+(st.sizeFilter===s)+'" data-s="'+s+'">'+s+' ml</button>'});
+  $("sizeChips").innerHTML=h;
+}
+function buildGrid(){
+  var h="",sizes=st.sizeFilter?[st.sizeFilter]:SIZES;
+  sizes.forEach(function(s){COLORS.forEach(function(c){if(!has(c.id,s))return;
+    h+='<button class="card" data-c="'+c.id+'" data-s="'+s+'"><div class="ph"><img loading="lazy" alt="Garrafa '+c.n+' '+s+' ml" src="'+phSrc(c.id,s)+'"></div><b>'+c.n+'</b><span><i class="dot" style="background:'+c.hex+'"></i>'+s+' ml</span></button>';
+  })});
+  $("grid").innerHTML=h;
+}
+$("sizeChips").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;st.sizeFilter=+b.dataset.s;buildChips();buildGrid()});
+$("grid").addEventListener("click",function(e){var b=e.target.closest(".card");if(!b)return;st.color=b.dataset.c;st.size=+b.dataset.s;openEditor()});
+
+// ---------- editor ----------
+var imgCache={};
+function loadImg(src){return new Promise(function(res){if(imgCache[src])return res(imgCache[src]);var i=new Image();i.onload=function(){imgCache[src]=i;res(i)};i.onerror=function(){res(null)};i.src=src})}
+function openEditor(){$("catalog").style.display="none";$("editor").style.display="block";buildControls();updateSymUI();render();window.scrollTo(0,0)}
+function closeEditor(){$("editor").style.display="none";$("catalog").style.display="block"}
+$("back").onclick=closeEditor;
+function buildControls(){
+  var h="";COLORS.forEach(function(c){h+='<button aria-label="'+c.n+'" title="'+c.n+'" data-c="'+c.id+'" style="background:'+c.hex+'" aria-pressed="'+(c.id===st.color)+'"></button>'});
+  $("sw").innerHTML=h;
+  if(!has(st.color,st.size))st.size=SIZES.filter(function(s){return has(st.color,s)})[0];
+  var z="";SIZES.forEach(function(s){var ok=has(st.color,s);z+='<button class="chip" data-s="'+s+'" aria-pressed="'+(s===st.size)+'"'+(ok?'':' disabled style="opacity:.35"')+'>'+s+' ml</button>'});
+  $("szChips").innerHTML=z;$("colName").textContent=colorOf(st.color).n;
+}
+$("sw").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;st.color=b.dataset.c;buildControls();render()});
+$("szChips").addEventListener("click",function(e){var b=e.target.closest("button");if(!b||b.disabled)return;st.size=+b.dataset.s;buildControls();render()});
+$("name").addEventListener("input",function(){st.name=this.value.replace(/\s+/g," ").replace(/^\s/,"").slice(0,20);$("cnt").textContent=this.value.length+"/20";render()});
+function updateSymUI(){
+  var ic=st.icon;
+  if(ic){$("symIc").innerHTML='<div class="mk" style="width:34px;height:34px;'+maskStyle(ic)+'"></div>';$("symTxt").textContent="Símbolo nº "+ic.id;$("symClr").hidden=false}
+  else{$("symIc").innerHTML="";$("symTxt").textContent="Sem símbolo, só o nome";$("symClr").hidden=true}
+}
+$("symClr").onclick=function(){st.icon=null;updateSymUI();render()};
+
+// ---------- seletor de símbolos ----------
+var catIdx=0,query="";
+function buildTabs(){var h="";CATS.forEach(function(c,i){h+='<button data-i="'+i+'" aria-pressed="'+(i===catIdx&&!query)+'">'+c[0]+'</button>'});$("tabs").innerHTML=h}
+function buildIcons(){
+  var list;
+  if(query){list=ALL.filter(function(x){return String(x.id).indexOf(query)===0})}
+  else{list=[];CATS[catIdx][1].forEach(function(p){list=list.concat(iconsOfPage(p))})}
+  var h='<button class="ib" data-id="0" aria-pressed="'+(!st.icon)+'" style="display:flex;align-items:center;justify-content:center;font-size:12px;color:#555;text-align:center;padding:4px">Só o nome</button>';
+  list.slice(0,120).forEach(function(x){h+='<button class="ib" data-id="'+x.id+'" aria-pressed="'+(st.icon&&st.icon.id===x.id)+'" aria-label="Símbolo '+x.id+'"><div class="mk" style="'+maskStyle(x)+'"></div><i>'+x.id+'</i></button>'});
+  if(!list.length)h+='<div class="none">Nenhum símbolo com esse número.</div>';
+  $("ig").innerHTML=h;
+}
+function openSheet(){$("sheet").classList.add("on");buildTabs();buildIcons()}
+function closeSheet(){$("sheet").classList.remove("on")}
+$("symOpen").onclick=openSheet;$("shX").onclick=closeSheet;
+$("sheet").addEventListener("click",function(e){if(e.target===this)closeSheet()});
+$("tabs").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;catIdx=+b.dataset.i;query="";$("q").value="";buildTabs();buildIcons();$("ig").scrollTop=0});
+$("q").addEventListener("input",function(){query=this.value.replace(/\D/g,"").slice(0,3);buildTabs();buildIcons()});
+$("ig").addEventListener("click",function(e){var b=e.target.closest(".ib");if(!b)return;var id=+b.dataset.id;st.icon=id?ALL.filter(function(x){return x.id===id})[0]:null;updateSymUI();render();closeSheet()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeSheet();$("order").classList.remove("on")}});
+
+// ---------- prévia com gravação ----------
+var fontReady=(document.fonts&&document.fonts.load)?document.fonts.load('300 40px Gravura','Aa'):Promise.resolve();
+var token=0;
+async function render(){
+  var my=++token;
+  await fontReady;
+  var img=await loadImg(phSrc(st.color,st.size));
+  var sp=st.icon?await loadImg(spr(st.icon.p)):null;
+  if(my!==token||!img)return;
+  var m=PH[st.color+"_"+st.size];
+  var mob=window.innerWidth<820,stW=$("cv").parentNode.clientWidth-8;
+  var cssH=mob?Math.round(Math.min(360,Math.max(250,window.innerHeight*.42))):Math.min(600,Math.max(400,window.innerHeight*.64));
+  var k=cssH/m.H,cssW=Math.round(m.W*k);
+  if(cssW>stW){k*=stW/cssW;cssH=Math.round(m.H*k);cssW=Math.round(m.W*k)}
+  var cv=$("cv");cv.width=Math.round(cssW*DPR);cv.height=Math.round(cssH*DPR);cv.style.width=cssW+"px";cv.style.height=cssH+"px";
+  var ctx=cv.getContext("2d");ctx.setTransform(DPR,0,0,DPR,0,0);ctx.imageSmoothingQuality="high";
+  ctx.drawImage(img,0,0,cssW,cssH);
+  engrave(ctx,{cx:m.cx*k,w:m.bw*k,top:m.top*k,bottom:m.bottom*k},sp);
+  updateWA();prepOrder();
+}
+function engrave(ctx,b,sp){
+  var col=colorOf(st.color),dark=!!col.dark,bw=b.w,bodyH=b.bottom-b.top;
+  var fill=dark?"rgba(110,106,118,.82)":"rgba(214,217,226,.90)";
+  var shade=dark?"rgba(255,255,255,.45)":"rgba(0,0,0,.28)";
+  var name=st.name.trim(),hasSym=!!(sp&&st.icon);
+  var fs=bw*.12,symS=bw*.24,gap=bw*.11;
+  // como nas gravações reais: símbolo no alto do corpo, nome logo abaixo, centralizado na face
+  var maxLen=bodyH*.62-(hasSym?symS+gap:0),topY;
+  ctx.font="300 "+fs+"px Gravura, Poppins, sans-serif";
+  var nameLen=name?ctx.measureText(name).width:0;
+  if(nameLen>maxLen){fs*=maxLen/nameLen;ctx.font="300 "+fs+"px Gravura, Poppins, sans-serif";nameLen=ctx.measureText(name).width}
+  // conjunto (símbolo + nome) centralizado na área de gravação, um pouco acima do meio do corpo
+  var total=(hasSym?symS:0)+(hasSym&&name?gap:0)+(name?nameLen:0);
+  topY=Math.max(b.top+bodyH*.08,b.top+bodyH*.44-total/2);
+  if(hasSym){
+    var s=Math.round(symS*DPR),off=document.createElement("canvas");off.width=off.height=s;
+    var oc=off.getContext("2d");oc.imageSmoothingQuality="high";
+    oc.drawImage(sp,st.icon.c*128,st.icon.r*128,128,128,0,0,s,s);
+    var sh2=tint(off,shade);
+    oc.globalCompositeOperation="source-in";oc.fillStyle=fill;oc.fillRect(0,0,s,s);
+    var sx=b.cx-symS/2;
+    ctx.drawImage(sh2,sx+.6,topY+.6,symS,symS);ctx.drawImage(off,sx,topY,symS,symS);
+  }
+  if(name){
+    var ny=topY+(hasSym?symS+gap:0)+nameLen/2;
+    ctx.save();ctx.translate(b.cx,ny);ctx.rotate(-Math.PI/2);ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillStyle=shade;ctx.fillText(name,.6,.6);ctx.fillStyle=fill;ctx.fillText(name,0,0);ctx.restore();
+  }
+}
+function tint(src,color){var c=document.createElement("canvas");c.width=src.width;c.height=src.height;var x=c.getContext("2d");x.drawImage(src,0,0);x.globalCompositeOperation="source-in";x.fillStyle=color;x.fillRect(0,0,c.width,c.height);return c}
+function orderText(){
+  var c=colorOf(st.color);
+  return "Olá Lety, quero minha garrafa personalizada desse jeito!\n\n• Cor: "+c.n+"\n• Tamanho: "+st.size+" ml\n• Nome: "+(st.name.trim()||"(sem nome)")+"\n• Símbolo: "+(st.icon?"nº "+st.icon.id:"sem símbolo")+"\n\n(foto da prévia em anexo)";
+}
+function waLink(){return "https://api.whatsapp.com/send?phone="+WA_NUMBER+"&text="+encodeURIComponent(orderText())}
+function updateWA(){}
+// foto do pedido: garrafa com a gravação + resumo embaixo
+async function orderImage(){
+  var m=PH[st.color+"_"+st.size],img=await loadImg(phSrc(st.color,st.size)),sp=st.icon?await loadImg(spr(st.icon.p)):null;
+  await fontReady;
+  var bh=1000,k=bh/m.H,bw=Math.round(m.W*k),W=Math.max(bw,760),pad=210,c=document.createElement("canvas");
+  c.width=W;c.height=bh+pad;var x=c.getContext("2d");
+  x.fillStyle="#fff";x.fillRect(0,0,W,c.height);x.imageSmoothingQuality="high";
+  var ox=(W-bw)/2;x.drawImage(img,ox,0,bw,bh);
+  var save=DPR;DPR=1;engrave(x,{cx:ox+m.cx*k,w:m.bw*k,top:m.top*k,bottom:m.bottom*k},sp);DPR=save;
+  var col=colorOf(st.color),y=bh+18;
+  x.fillStyle="#f4f1ee";x.fillRect(0,bh,W,pad);
+  x.fillStyle="#231f20";x.font="600 34px Inter, system-ui, sans-serif";x.textAlign="left";x.textBaseline="top";
+  x.fillText(st.name.trim()||"(sem nome)",40,y);
+  x.font="26px Inter, system-ui, sans-serif";x.fillStyle="#5d5552";
+  x.fillText("Cor: "+col.n+"   •   Tamanho: "+st.size+" ml",40,y+58);
+  x.fillText("Símbolo: "+(st.icon?"nº "+st.icon.id:"sem símbolo"),40,y+100);
+  x.font="20px Inter, system-ui, sans-serif";x.fillStyle="#8a837f";x.fillText(LOJA+" · simulação ilustrativa",40,y+150);
+  return c;
+}
+var ORD=null,ordT;
+function prepOrder(){ORD=null;clearTimeout(ordT);ordT=setTimeout(async function(){try{var c=await orderImage();c.toBlob(function(b){ORD={c:c,file:new File([b],"minha-garrafa.jpg",{type:"image/jpeg"})}},"image/jpeg",.9)}catch(e){}},350)}
+// tenta enviar foto + mensagem pelo compartilhamento do celular (escolhendo o WhatsApp); se não der, abre a janela
+function startOrder(){
+  var o=ORD;
+  if(o&&navigator.share&&navigator.canShare){
+    var ok=false;try{ok=navigator.canShare({files:[o.file]})}catch(e){}
+    if(ok){
+      var settled=false,t=setTimeout(function(){if(!settled)openOrder()},2500);
+      navigator.share({files:[o.file],text:orderText()}).then(function(){settled=true;clearTimeout(t)}).catch(function(e){settled=true;clearTimeout(t);if(!e||e.name!=="AbortError")openOrder()});
+      return;
+    }
+  }
+  openOrder();
+}
+async function openOrder(){
+  var btn=$("wa");btn.disabled=true;
+  try{
+    var c=await orderImage(),url=c.toDataURL("image/jpeg",.9);
+    // 2) janela com a foto para salvar + botão do WhatsApp
+    $("oImg").src=url;$("oGo").href=waLink();$("oMsg").textContent="";$("tMsg").textContent="";
+    $("oCopy").hidden=!(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write);
+    $("oCopy").onclick=async function(){try{var bl=await new Promise(function(r){c.toBlob(r,"image/png")});await navigator.clipboard.write([new ClipboardItem({"image/png":bl})]);$("oMsg").textContent="Foto copiada! No WhatsApp, é só colar na conversa."}catch(e){$("oMsg").textContent="Não deu para copiar aqui. Salve a foto tocando e segurando nela.";$("oCopy").hidden=true}};
+    $("order").classList.add("on");
+  }finally{btn.disabled=false}
+}
+$("wa").addEventListener("click",startOrder);
+$("oTxt").onclick=async function(){try{await navigator.clipboard.writeText(orderText());$("tMsg").textContent="Mensagem copiada! Cole na conversa com a Lety."}catch(e){$("tMsg").textContent="Não deu para copiar. Envie para (88) 99203-6324 contando cor, tamanho, nome e símbolo."}};
+$("oX").onclick=function(){$("order").classList.remove("on")};
+$("order").addEventListener("click",function(e){if(e.target===this)this.classList.remove("on")});
+var rt,lastW=window.innerWidth;window.addEventListener("resize",function(){if(window.innerWidth===lastW&&window.innerWidth<820)return;lastW=window.innerWidth;clearTimeout(rt);rt=setTimeout(function(){if($("editor").style.display==="block")render()},150)});
+$("name").addEventListener("focus",function(){document.body.classList.add("typing")});
+$("name").addEventListener("blur",function(){document.body.classList.remove("typing")});
+buildChips();buildGrid();updateSymUI();
+</script>
+</body>
+</html>
