@@ -180,11 +180,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ob{background:var(--bg);width:100%;max-width:440px;max-height:94vh;max-height:94dvh;overflow-y:auto;border-radius:20px;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
 .ob h3{margin:0 0 4px;font-size:19px}
 .ob .sub{margin:0 0 12px;color:var(--mut);font-size:14px;line-height:1.4}
-.ob img{display:block;width:100%;max-height:46vh;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:14px;-webkit-touch-callout:default}
+#oImg{display:block;width:100%;max-height:46vh;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:14px;-webkit-touch-callout:default}
 .step{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;font-size:14.5px;line-height:1.4}
 .step b.n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px}
 .obtn{display:block;width:100%;text-align:center;border-radius:12px;padding:12px;font-size:15px;font-weight:600;margin-top:8px;text-decoration:none;border:1.5px solid var(--line);background:var(--card)}
 .obtn.go{background:#1fa855;border-color:#1fa855;color:#fff;font-size:16px;padding:14px}
+.obtn[hidden]{display:none}
+a.obtn:not(.go){color:var(--ink)}
 .okmsg{color:var(--acc);font-size:13px;margin-top:6px;min-height:1em}
 .ox{float:right;border:0;background:var(--card);border-radius:999px;width:34px;height:34px;font-size:17px}
 </style>
@@ -192,11 +194,15 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="ob">
     <button class="ox" id="oX" aria-label="Fechar">✕</button>
     <div style="display:flex;align-items:flex-end;gap:10px;margin-bottom:6px"><img src="lety-busto.webp" alt="Lety" style="width:58px;height:auto;flex:none" width="330" height="478"><h3 style="margin-bottom:8px">Sua garrafa está pronta!</h3></div>
-    <p class="sub">Envie a foto e o resumo para a Lety no WhatsApp.</p>
+    <p class="sub">Falta pouco! Mande o pedido e a foto para a Lety no WhatsApp.</p>
     <img id="oImg" alt="Foto da sua garrafa personalizada com o resumo do pedido">
-    <div class="step"><b class="n">1</b><div><b>Salve a foto:</b> toque e segure na imagem e escolha “Salvar” (no computador, clique com o botão direito).<button class="obtn" id="oCopy" type="button" hidden>Copiar foto</button><div class="okmsg" id="oMsg"></div></div></div>
-    <div class="step"><b class="n">2</b><div style="flex:1"><b>Abra o WhatsApp:</b> a mensagem com o resumo já vai pronta. Depois é só anexar a foto salva.<a class="obtn go" id="oGo" href="#" target="_blank" rel="noopener">Abrir WhatsApp</a></div></div>
-    <p class="sub" style="margin:14px 0 0;font-size:13px">Não abriu? Copie a mensagem e envie para a Lety no WhatsApp <b>(88) 99203-6324</b>.</p>
+    <div class="step"><b class="n">1</b><div style="flex:1"><b>Abra a conversa com a Lety:</b> o resumo do pedido já vai escrito.<a class="obtn go" id="oGo" href="#" target="_blank" rel="noopener">Abrir conversa no WhatsApp</a></div></div>
+    <div class="step"><b class="n">2</b><div style="flex:1"><b>Envie a foto da sua garrafa</b> na mesma conversa:
+      <button class="obtn" id="oShare" type="button" hidden>Enviar foto pelo WhatsApp</button>
+      <a class="obtn" id="oDl" href="#" download="minha-garrafa.jpg">Baixar foto</a>
+      <button class="obtn" id="oCopy" type="button" hidden>Copiar foto (para colar no WhatsApp)</button>
+      <div class="okmsg" id="oMsg"></div></div></div>
+    <p class="sub" style="margin:14px 0 0;font-size:13px">Não abriu? Chame a Lety no WhatsApp <b>(88) 99203-6324</b> e cole a mensagem:</p>
     <button class="obtn" id="oTxt" type="button">Copiar mensagem</button><div class="okmsg" id="tMsg"></div>
   </div>
 </div>
@@ -415,7 +421,8 @@ function orderText(){
   var c=colorOf(st.color);
   return "Olá Lety, quero minha garrafa personalizada desse jeito!\n\n• Cor: "+c.n+"\n• Tamanho: "+st.size+" ml\n• Nome: "+(st.name.trim()||"(sem nome)")+"\n• Símbolo: "+(st.icon?"nº "+st.icon.id:"sem símbolo")+"\n\n(foto da prévia em anexo)";
 }
-function waLink(){return "https://api.whatsapp.com/send?phone="+WA_NUMBER+"&text="+encodeURIComponent(orderText())}
+var MOBILE=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+function waLink(){var t=encodeURIComponent(orderText());return MOBILE?"https://wa.me/"+WA_NUMBER+"?text="+t:"https://web.whatsapp.com/send?phone="+WA_NUMBER+"&text="+t}
 function updateWA(){}
 // foto do pedido: garrafa com a gravação + resumo embaixo
 async function orderImage(){
@@ -439,25 +446,17 @@ async function orderImage(){
 var ORD=null,ordT;
 function prepOrder(){ORD=null;clearTimeout(ordT);ordT=setTimeout(async function(){try{var c=await orderImage();c.toBlob(function(b){ORD={c:c,file:new File([b],"minha-garrafa.jpg",{type:"image/jpeg"})}},"image/jpeg",.9)}catch(e){}},350)}
 // tenta enviar foto + mensagem pelo compartilhamento do celular (escolhendo o WhatsApp); se não der, abre a janela
-function startOrder(){
-  var o=ORD;
-  if(o&&navigator.share&&navigator.canShare){
-    var ok=false;try{ok=navigator.canShare({files:[o.file]})}catch(e){}
-    if(ok){
-      var settled=false,t=setTimeout(function(){if(!settled)openOrder()},2500);
-      navigator.share({files:[o.file],text:orderText()}).then(function(){settled=true;clearTimeout(t)}).catch(function(e){settled=true;clearTimeout(t);if(!e||e.name!=="AbortError")openOrder()});
-      return;
-    }
-  }
-  openOrder();
-}
+function startOrder(){openOrder()}
 async function openOrder(){
   var btn=$("wa");btn.disabled=true;
   try{
     var c=await orderImage(),url=c.toDataURL("image/jpeg",.9);
     // 2) janela com a foto para salvar + botão do WhatsApp
-    $("oImg").src=url;$("oGo").href=waLink();$("oMsg").textContent="";$("tMsg").textContent="";
-    $("oCopy").hidden=!(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write);
+    $("oImg").src=url;$("oGo").href=waLink();$("oDl").href=url;$("oMsg").textContent="";$("tMsg").textContent="";
+    var o=ORD,canSh=false;try{canSh=MOBILE&&!!(o&&navigator.canShare&&navigator.canShare({files:[o.file]}))}catch(e){}
+    $("oShare").hidden=!canSh;$("oDl").hidden=canSh;
+    $("oShare").onclick=function(){var o=ORD;if(!o)return;navigator.share({files:[o.file]}).then(function(){$("oMsg").textContent="Foto enviada! 💕"}).catch(function(e){if(!e||e.name!=="AbortError"){$("oMsg").textContent="Não deu para compartilhar. Toque e segure na foto acima para salvar.";$("oShare").hidden=true;$("oDl").hidden=false}})};
+    $("oCopy").hidden=MOBILE||!(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write);
     $("oCopy").onclick=async function(){try{var bl=await new Promise(function(r){c.toBlob(r,"image/png")});await navigator.clipboard.write([new ClipboardItem({"image/png":bl})]);$("oMsg").textContent="Foto copiada! No WhatsApp, é só colar na conversa."}catch(e){$("oMsg").textContent="Não deu para copiar aqui. Salve a foto tocando e segurando nela.";$("oCopy").hidden=true}};
     $("order").classList.add("on");
   }finally{btn.disabled=false}
