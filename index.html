@@ -3,15 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3e6da">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;1,600&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem("tema");if(t==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
 <title>Monte sua garrafa personalizada</title>
 <meta name="claude:search" content="Visualizador de garrafas térmicas personalizadas. A pessoa escolhe cor e tamanho em um catálogo, digita um nome de até 20 caracteres e escolhe um símbolo opcional, e vê na hora a garrafa com a gravação. Visual limpo e claro, pensado para celular, com botão para fazer o pedido.">
 <style>
-:root{--bg:#faf8f6;--card:#fff;--ink:#231f20;--mut:#7b7370;--line:#e8e2dd;--acc:#0e6b6b;--acc2:#0b5656;--r:16px}
-@media(prefers-color-scheme:dark){:root{--bg:#171515;--card:#222020;--ink:#f3eeea;--mut:#a39b96;--line:#38342f;--acc:#3fb7b0;--acc2:#6fd0ca}}
+:root{--bg:#f3e6da;--bg2:#ead6c6;--card:#fffaf5;--ink:#3b2722;--mut:#86706a;--line:#e5d2c3;--acc:#8e1f30;--acc2:#6f1624;--gold:#c79c5e;--r:16px;color-scheme:light}
+:root[data-theme=dark]{--bg:#1d1716;--bg2:#2a201e;--card:#272020;--ink:#f5ebe3;--mut:#b5a49b;--line:#3e3330;--acc:#c9485c;--acc2:#e0687a;--gold:#d8b27a;color-scheme:dark}
 @font-face{font-family:"Gravura";src:url(poppins-light.woff) format("woff");font-weight:300}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+body{background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%) fixed;background-color:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -38,15 +42,42 @@ button{font:inherit;color:inherit;cursor:pointer}
 .dot{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.18);display:inline-block}
 .hint{text-align:center;color:var(--mut);font-size:13px;margin-top:22px}
 </style>
+<style>
+.notice{background:var(--acc);color:#fff;font-size:12.5px;line-height:1.35;padding:7px 12px;display:flex;align-items:center;gap:10px;justify-content:center}
+.notice p{margin:0;flex:1;max-width:900px;text-align:center}
+.tema{flex:none;border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.12);color:#fff;border-radius:999px;padding:4px 10px;font-size:12px;white-space:nowrap}
+.hero{display:grid;grid-template-columns:auto 1fr;align-items:end;gap:6px 14px;margin-top:8px}
+.hero img{width:clamp(120px,30vw,210px);height:auto;display:block;filter:drop-shadow(0 8px 14px rgba(80,40,20,.18))}
+.hero .tx{padding-bottom:14px}
+.hero small{letter-spacing:.14em;text-transform:uppercase;color:var(--acc);font-weight:700;font-size:11.5px}
+.hero h1{font-family:"Playfair Display",Georgia,serif;font-weight:600;font-size:clamp(25px,6vw,40px);line-height:1.08;margin:6px 0 8px;color:var(--acc)}
+.hero h1 i{color:var(--ink)}
+.hero p{margin:0;color:var(--mut);font-size:clamp(13.5px,3.6vw,16px);line-height:1.45;max-width:440px}
+.ben{list-style:none;margin:12px 0 0;padding:10px 8px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px}
+.ben li{display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;font-size:12px;line-height:1.25;color:var(--mut);padding:2px 4px}
+.ben li+li{border-left:1px solid var(--line)}
+.ben b{color:var(--ink);display:block;font-size:12.5px}
+.ben svg{width:28px;height:28px;padding:5px;border-radius:50%;border:1.5px solid var(--gold);fill:none;stroke:var(--acc);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+@media(min-width:640px){.ben li{flex-direction:row;text-align:left;justify-content:center;font-size:13px}.ben b{font-size:14px}.ben svg{width:36px;height:36px;flex:none}}
+</style>
+<div class="notice" role="note"><p>📷 Todas as fotos são ilustrativas. Consulte a disponibilidade de cor e tamanho no estoque.</p><button class="tema" id="tema" type="button" aria-label="Trocar fundo claro/escuro"></button></div>
 <div id="catalog" class="wrap">
-  <div class="top">
-    <small>Garrafas térmicas</small>
-    <h1>Veja como fica a sua garrafa</h1>
-    <p>Escolha a cor e o tamanho, digite o nome e, se quiser, um símbolo. A prévia aparece na hora.</p>
+  <div class="hero">
+    <img src="lety-em-pe.webp" alt="Lety segurando uma garrafa personalizada" width="283" height="541">
+    <div class="tx">
+      <small>Garrafas térmicas Oásis</small>
+      <h1>Monte a sua <i>garrafa personalizada</i></h1>
+      <p>Escolha a cor e o tamanho, digite o nome e, se quiser, um símbolo. A prévia aparece na hora.</p>
+    </div>
   </div>
+  <ul class="ben">
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z M14 7l3 3"/></svg><span><b>Personalização</b> grátis</span></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4z M3 7h18v3H3z M12 7v13 M12 7c-2-4-6-3-5-1s5 1 5 1c2-4 6-3 5-1s-5 1-5 1"/></svg><span><b>Embalagem</b> para presente</span></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v10H2z M14 9h4l3 3v4h-7 M6 19a2 2 0 1 0 0-.1 M17 19a2 2 0 1 0 0-.1"/></svg><span><b>Entrega grátis</b> em Quixeramobim</span></li>
+  </ul>
   <div class="chips" id="sizeChips" role="group" aria-label="Filtrar por tamanho"></div>
   <div class="grid" id="grid"></div>
-  <p class="hint">Fotos oficiais Faster. A gravação na prévia é uma simulação.</p>
+  <p class="hint">Fotos ilustrativas. A gravação na prévia é uma simulação; consulte a disponibilidade de cor e tamanho.</p>
 </div>
 
 <style>
@@ -77,11 +108,19 @@ button{font:inherit;color:inherit;cursor:pointer}
 .fine{font-size:12.5px;color:var(--mut);margin:10px 0 0;line-height:1.4;text-align:center}
 .mk{background:var(--ink);-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
 </style>
+<style>
+.tip{display:flex;align-items:flex-end;gap:10px;margin:0 0 14px}
+.tip img{width:62px;height:auto;flex:none;filter:drop-shadow(0 4px 8px rgba(80,40,20,.15))}
+.tip p{margin:0 0 10px;background:var(--card);border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:10px 12px;font-size:14px;line-height:1.4;position:relative}
+.benwrap{margin-top:16px}
+.benwrap .ben{background:transparent}
+</style>
 <div id="editor" class="wrap">
   <button class="back" id="back">← Voltar ao catálogo</button>
   <div class="ed">
     <div class="stage"><canvas id="cv" aria-label="Prévia da garrafa personalizada"></canvas><span class="mfine">Simulação ilustrativa da gravação</span></div>
     <div class="panel">
+      <div class="tip"><img src="lety-sentada.webp" alt="Lety" width="297" height="721"><p id="tipTx">Digite o nome e, se quiser, escolha um símbolo. Eu mostro como fica! 💕</p></div>
       <section>
         <h2>1 · Nome (até 20 letras)</h2>
         <div class="field"><input id="name" maxlength="20" placeholder="Ex.: Maria Souza" autocomplete="off" autocapitalize="words" spellcheck="false"><span class="cnt" id="cnt">0/20</span></div>
@@ -102,6 +141,11 @@ button{font:inherit;color:inherit;cursor:pointer}
         <h2>Tamanho</h2>
         <div class="chips" style="justify-content:flex-start;margin:0" id="szChips"></div>
       </section>
+      <div class="benwrap"><ul class="ben">
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z M14 7l3 3"/></svg><span><b>Personalização</b> grátis</span></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4z M3 7h18v3H3z M12 7v13 M12 7c-2-4-6-3-5-1s5 1 5 1c2-4 6-3 5-1s-5 1-5 1"/></svg><span><b>Embalagem</b> para presente</span></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v10H2z M14 9h4l3 3v4h-7 M6 19a2 2 0 1 0 0-.1 M17 19a2 2 0 1 0 0-.1"/></svg><span><b>Entrega grátis</b> em Quixeramobim</span></li>
+  </ul></div>
       <section>
         <button class="cta" id="wa" type="button">Quero minha garrafa</button>
         <p class="fine">Simulação ilustrativa. Posição e tamanho seguem o padrão das nossas gravações, mas o resultado final pode variar levemente.</p>
@@ -147,7 +191,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="order" role="dialog" aria-modal="true" aria-label="Enviar pedido">
   <div class="ob">
     <button class="ox" id="oX" aria-label="Fechar">✕</button>
-    <h3>Sua garrafa está pronta!</h3>
+    <div style="display:flex;align-items:flex-end;gap:10px;margin-bottom:6px"><img src="lety-busto.webp" alt="Lety" style="width:58px;height:auto;flex:none" width="330" height="478"><h3 style="margin-bottom:8px">Sua garrafa está pronta!</h3></div>
     <p class="sub">Envie a foto e o resumo para a Lety no WhatsApp.</p>
     <img id="oImg" alt="Foto da sua garrafa personalizada com o resumo do pedido">
     <div class="step"><b class="n">1</b><div><b>Salve a foto:</b> toque e segure na imagem e escolha “Salvar” (no computador, clique com o botão direito).<button class="obtn" id="oCopy" type="button" hidden>Copiar foto</button><div class="okmsg" id="oMsg"></div></div></div>
@@ -423,6 +467,14 @@ $("oTxt").onclick=async function(){try{await navigator.clipboard.writeText(order
 $("oX").onclick=function(){$("order").classList.remove("on")};
 $("order").addEventListener("click",function(e){if(e.target===this)this.classList.remove("on")});
 var rt,lastW=window.innerWidth;window.addEventListener("resize",function(){if(window.innerWidth===lastW&&window.innerWidth<820)return;lastW=window.innerWidth;clearTimeout(rt);rt=setTimeout(function(){if($("editor").style.display==="block")render()},150)});
+// tema: nude (padrão) ou escuro
+function setTema(t){var d=t==="dark";if(d)document.documentElement.setAttribute("data-theme","dark");else document.documentElement.removeAttribute("data-theme");
+  $("tema").textContent=d?"☀︎ Fundo claro":"☾ Fundo escuro";var m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?"#1d1716":"#f3e6da";try{localStorage.setItem("tema",d?"dark":"nude")}catch(e){}}
+$("tema").onclick=function(){setTema(document.documentElement.getAttribute("data-theme")==="dark"?"nude":"dark")};
+setTema(document.documentElement.getAttribute("data-theme")==="dark"?"dark":"nude");
+// fala da Lety na personalização
+function updTip(){var n=st.name.trim().split(" ")[0];$("tipTx").textContent=n?("Ficou lindo, "+n+"! Quando gostar, toque em “Quero minha garrafa”. 💕"):"Digite o nome e, se quiser, escolha um símbolo. Eu mostro como fica! 💕"}
+$("name").addEventListener("input",updTip);
 $("name").addEventListener("focus",function(){document.body.classList.add("typing")});
 $("name").addEventListener("blur",function(){document.body.classList.remove("typing")});
 buildChips();buildGrid();updateSymUI();
