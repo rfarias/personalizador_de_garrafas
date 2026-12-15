@@ -69,7 +69,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sel{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:14px;color:var(--mut)}
 .symrow{display:flex;gap:10px;align-items:center}
 .symbtn{flex:1;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 14px;text-align:left;display:flex;align-items:center;gap:12px;font-size:15px}
-.symbtn .ic{width:34px;height:34px;flex:none}
+.symbtn .ic{width:40px;height:40px;flex:none;background:#fff;border-radius:8px;padding:3px}
+.symbtn .ic .mk{background:#111}
 .clear{border:0;background:none;color:var(--mut);text-decoration:underline;font-size:14px;padding:6px}
 .cta{display:block;width:100%;text-align:center;background:var(--acc);color:#fff;border:0;border-radius:14px;padding:15px;font-size:17px;font-weight:600;text-decoration:none;margin-top:4px}
 .cta:hover{background:var(--acc2)}
@@ -125,7 +126,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media(min-width:560px){.ig{grid-template-columns:repeat(6,1fr)}}
 .ib{position:relative;aspect-ratio:1;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:0}
 .ib[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
-.ib .mk{position:absolute;inset:8px}
+.ib .mk{position:absolute;inset:7px;background:#111}
 .ib i{position:absolute;right:5px;bottom:2px;font-style:normal;font-size:10px;color:#777}
 .none{grid-column:1/-1;text-align:center;color:var(--mut);padding:24px;font-size:14px}
 </style>
