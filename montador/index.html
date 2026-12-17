@@ -55,35 +55,49 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -6px 18px rgba(0,0,0,.08)}
 .dock .in{max-width:1100px;margin:0 auto;display:flex;gap:8px}
 .dock .btn{margin:0}
-#sel[hidden]{display:none}
+[hidden]{display:none!important}
+@media(max-width:899px){.stage{position:sticky;top:0;z-index:10;box-shadow:0 6px 14px -10px rgba(0,0,0,.25)}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
     <img src="lety-busto.webp" alt="Lety" width="330" height="478">
-    <div><h1>Montador de artes</h1><p>Junte a arte do ChatGPT com as fotos reais, sem deformar ninguém.</p></div>
+    <div><h1>Montador de artes</h1><p>Arte de caneca panorâmica com fotos reais, sem deformar ninguém.</p></div>
     <button class="tema" id="tema" type="button"></button>
   </div>
 
   <div class="lay">
     <div class="stage" id="stage">
       <canvas id="cv" hidden aria-label="Arte em montagem"></canvas>
-      <div class="empty" id="empty"><b>1.</b> Escolha a arte de fundo feita no ChatGPT.<br><b>2.</b> Adicione as fotos reais. O fundo delas sai sozinho.<br><b>3.</b> Arraste, aumente e gire cada foto. Depois é só baixar.</div>
+      <div class="empty" id="empty"><b>1.</b> Escolha o formato (padrão: caneca panorâmica) e a arte de fundo feita no ChatGPT.<br><b>2.</b> Adicione as fotos reais. O fundo delas sai sozinho.<br><b>3.</b> Arraste, aumente e gire cada foto. Depois é só baixar.</div>
     </div>
 
     <div class="panel">
       <section>
-        <h2>1 · Arte de fundo</h2>
-        <label class="btn" for="fBg">🖼️ Escolher arte do ChatGPT</label>
+        <h2>1 · Formato e fundo</h2>
+        <select id="fmt" aria-label="Formato da arte" style="width:100%;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:10px">
+          <option value="200x95" selected>Caneca panorâmica · 20 × 9,5 cm</option>
+          <option value="210x90">Caneca panorâmica · 21 × 9 cm</option>
+          <option value="custom">Caneca · outra medida (cm)…</option>
+          <option value="orig">Tamanho original da arte</option>
+          <option value="px1080x1350">Post 4:5</option>
+          <option value="px1080x1080">Post quadrado</option>
+          <option value="px1080x1920">Story 9:16</option>
+        </select>
+        <div class="row" id="customRow" hidden style="margin-top:8px;align-items:center;font-size:14px">
+          <input id="cW" type="number" step="0.1" min="3" max="40" value="20" aria-label="Largura em cm" style="width:80px;border:1.5px solid var(--line);border-radius:10px;padding:8px;background:var(--bg)"> ×
+          <input id="cH" type="number" step="0.1" min="3" max="40" value="9.5" aria-label="Altura em cm" style="width:80px;border:1.5px solid var(--line);border-radius:10px;padding:8px;background:var(--bg)"> cm
+        </div>
+        <label class="btn" for="fBg" style="margin-top:10px">🖼️ Escolher arte do ChatGPT</label>
         <input id="fBg" type="file" accept="image/*" hidden>
         <div class="row" style="margin-top:8px">
           <button class="btn sm" id="plain" type="button">Fundo liso</button>
-          <input id="plainColor" type="color" value="#f3e6da" aria-label="Cor do fundo liso" style="width:52px;height:40px;border:1.5px solid var(--line);border-radius:10px;padding:2px;background:var(--bg)">
-          <select id="plainSize" aria-label="Formato" style="flex:1;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px">
-            <option value="1080x1350">Post 4:5</option><option value="1080x1080">Quadrado</option><option value="1080x1920">Story 9:16</option>
-          </select>
+          <input id="plainColor" type="color" value="#ffffff" aria-label="Cor do fundo liso" style="width:52px;height:40px;border:1.5px solid var(--line);border-radius:10px;padding:2px;background:var(--bg)">
         </div>
+        <div id="bgPosBox" hidden><label class="sl" for="bgPos">Posição da arte no formato</label><input id="bgPos" type="range" min="0" max="100" value="50"></div>
+        <label class="chk"><input type="checkbox" id="guides" checked> Mostrar margem de segurança e centro</label>
+        <p class="hint">A arte sai em 300 dpi, no tamanho exato para impressão. As linhas guia não aparecem no arquivo baixado.</p>
       </section>
       <section>
         <h2>2 · Fotos reais</h2>
@@ -142,18 +156,43 @@ function trim(c){const x=c.getContext("2d"),d=x.getImageData(0,0,c.width,c.heigh
   for(let y=0;y<c.height;y++)for(let i=0;i<c.width;i++){if(d[(y*c.width+i)*4+3]>10){if(i<x0)x0=i;if(i>x1)x1=i;if(y<y0)y0=y;if(y>y1)y1=y}}
   if(x1<0)return c;const o=document.createElement("canvas");o.width=x1-x0+1;o.height=y1-y0+1;o.getContext("2d").drawImage(c,-x0,-y0);return o}
 
-function setBg(c){bg=c;cv.width=c.width;cv.height=c.height;cv.hidden=false;$("empty").hidden=true;$("dl").disabled=false;fit();draw()}
-function fit(){const st=$("stage"),w=st.clientWidth-16,h=Math.max(260,window.innerHeight*(innerWidth<900?.56:.78));const k=Math.min(w/cv.width,h/cv.height);cv.style.width=Math.round(cv.width*k)+"px";cv.style.height=Math.round(cv.height*k)+"px"}
+let bgSrc=null,bgColor=null;   // imagem original do fundo ou cor lisa
+const DPI=300,CM=DPI/2.54;
+function fmtSize(){
+  const v=$("fmt").value;
+  if(v==="orig")return bgSrc?{w:bgSrc.width,h:bgSrc.height}:{w:2362,h:1122};
+  if(v.startsWith("px")){const [w,h]=v.slice(2).split("x").map(Number);return{w,h}}
+  let wcm,hcm;if(v==="custom"){wcm=+$("cW").value||20;hcm=+$("cH").value||9.5}else{const [a,b]=v.split("x").map(Number);wcm=a/10;hcm=b/10}
+  return{w:Math.round(wcm*CM),h:Math.round(hcm*CM),mm:DPI/25.4};
+}
+function buildBg(){
+  const f=fmtSize(),c=document.createElement("canvas");c.width=f.w;c.height=f.h;const x=c.getContext("2d");
+  x.fillStyle=bgColor||"#ffffff";x.fillRect(0,0,f.w,f.h);
+  let over=false;
+  if(bgSrc&&!bgColor){
+    const k=Math.max(f.w/bgSrc.width,f.h/bgSrc.height),w=bgSrc.width*k,h=bgSrc.height*k,t=$("bgPos").value/100;
+    over=Math.abs(w-f.w)>2||Math.abs(h-f.h)>2;
+    x.imageSmoothingQuality="high";x.drawImage(bgSrc,(f.w-w)*t,(f.h-h)*t,w,h);
+  }
+  $("bgPosBox").hidden=!over;
+  const old=bg;bg=c;bg.mm=f.mm||0;
+  if(old&&(old.width!==c.width||old.height!==c.height)){const sx=c.width/old.width,sy=c.height/old.height,ss=Math.min(sx,sy);items.forEach(it=>{it.x*=sx;it.y*=sy;it.s*=ss})}
+  cv.width=c.width;cv.height=c.height;cv.hidden=false;$("empty").hidden=true;$("dl").disabled=false;fit();draw();
+}
+function fit(){const st=$("stage"),w=st.clientWidth-16,h=Math.max(200,window.innerHeight*(innerWidth<900?.5:.78));const k=Math.min(w/cv.width,h/cv.height);cv.style.width=Math.round(cv.width*k)+"px";cv.style.height=Math.round(cv.height*k)+"px"}
 addEventListener("resize",()=>{if(bg)fit()});
-
-$("fBg").onchange=async e=>{const f=e.target.files[0];if(!f)return;const im=await loadFile(f);setBg(toCanvas(im,MAXSIDE));e.target.value=""};
-$("plain").onclick=()=>{const [w,h]=$("plainSize").value.split("x").map(Number),c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle=$("plainColor").value;x.fillRect(0,0,w,h);c._plain=true;setBg(c)};
-$("plainColor").oninput=()=>{if(bg&&bg._plain)$("plain").click()};
+$("fBg").onchange=async e=>{const f=e.target.files[0];if(!f)return;const im=await loadFile(f);bgSrc=toCanvas(im,4000);bgColor=null;$("bgPos").value=50;buildBg();e.target.value=""};
+$("plain").onclick=()=>{bgColor=$("plainColor").value;buildBg()};
+$("plainColor").oninput=()=>{if(bgColor){bgColor=$("plainColor").value;buildBg()}};
+$("fmt").onchange=()=>{$("customRow").hidden=$("fmt").value!=="custom";if(bg||bgSrc)buildBg()};
+$("cW").oninput=$("cH").oninput=()=>{if(bg)buildBg()};
+$("bgPos").oninput=()=>buildBg();
+$("guides").onchange=()=>draw();
 
 // ---- fotos ----
 $("fPh").onchange=async e=>{
   const files=[...e.target.files];e.target.value="";if(!files.length)return;
-  if(!bg)$("plain").click();
+  if(!bg){bgColor=$("plainColor").value;buildBg()}
   for(const f of files){
     const im=await loadFile(f),src=toCanvas(im,1600);
     const it={id:nextId++,src,cut:null,useCut:false,x:bg.width/2,y:bg.height*.55,s:1,r:0,flip:1,shadow:false,busy:false};
@@ -210,6 +249,10 @@ function drawItem(x,it){
 function draw(){
   if(!bg)return;ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(bg,0,0);
   items.forEach(it=>drawItem(ctx,it));
+  if($("guides").checked&&bg.mm){const m=bg.mm*5,lw=Math.max(2,cv.width/500);ctx.save();ctx.setLineDash([lw*5,lw*4]);ctx.lineWidth=lw;ctx.strokeStyle="rgba(0,120,200,.75)";ctx.strokeRect(m,m,cv.width-2*m,cv.height-2*m);
+    ctx.beginPath();ctx.moveTo(cv.width/2,0);ctx.lineTo(cv.width/2,cv.height);ctx.stroke();
+    ctx.setLineDash([]);ctx.fillStyle="rgba(0,120,200,.85)";ctx.font=Math.round(cv.height*.035)+"px Inter,sans-serif";ctx.textAlign="center";ctx.fillText("frente (oposto à alça)",cv.width/2,cv.height-m-cv.height*.02);
+    ctx.textAlign="left";ctx.fillText("alça",m*1.2,m+cv.height*.05);ctx.textAlign="right";ctx.fillText("alça",cv.width-m*1.2,m+cv.height*.05);ctx.restore()}
   if(sel&&items.includes(sel)){const c=img(sel),w=c.width*sel.s,h=c.height*sel.s,lw=Math.max(2,cv.width/400);
     ctx.save();ctx.translate(sel.x,sel.y);ctx.rotate(sel.r);ctx.setLineDash([lw*4,lw*3]);ctx.lineWidth=lw;ctx.strokeStyle="#8e1f30";ctx.strokeRect(-w/2,-h/2,w,h);ctx.restore()}
 }
@@ -229,8 +272,14 @@ cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
 cv.addEventListener("wheel",e=>{if(!sel)return;e.preventDefault();sel.s*=e.deltaY<0?1.05:1/1.05;syncSel();draw()},{passive:false});
 
 // ---- exportar ----
-function finalBlob(){const c=document.createElement("canvas");c.width=bg.width;c.height=bg.height;const x=c.getContext("2d");x.drawImage(bg,0,0);items.forEach(it=>drawItem(x,it));return new Promise(r=>c.toBlob(r,"image/png"))}
-$("dl").onclick=async()=>{const b=await finalBlob(),a=$("dlA");a.href=URL.createObjectURL(b);a.download="arte-lety.png";a.click()};
+// grava 300 dpi no PNG (chunk pHYs), para abrir no tamanho certo em cm no programa de impressão
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xffffffff;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xffffffff)>>>0}
+async function withDpi(blob,dpi){const a=new Uint8Array(await blob.arrayBuffer()),ppm=Math.round(dpi/0.0254);
+  const ch=new Uint8Array(21),dv=new DataView(ch.buffer);dv.setUint32(0,9);ch.set([112,72,89,115],4);dv.setUint32(8,ppm);dv.setUint32(12,ppm);ch[16]=1;dv.setUint32(17,crc32(ch.subarray(4,17)));
+  const at=8+25;const out=new Uint8Array(a.length+21);out.set(a.subarray(0,at));out.set(ch,at);out.set(a.subarray(at),at+21);return new Blob([out],{type:"image/png"})}
+async function finalBlob(){const c=document.createElement("canvas");c.width=bg.width;c.height=bg.height;const x=c.getContext("2d");x.drawImage(bg,0,0);items.forEach(it=>drawItem(x,it));const b=await new Promise(r=>c.toBlob(r,"image/png"));return bg.mm?withDpi(b,300):b}
+$("dl").onclick=async()=>{const b=await finalBlob(),a=$("dlA");a.href=URL.createObjectURL(b);a.download=bg.mm?"arte-caneca-lety.png":"arte-lety.png";a.click()};
 if(navigator.canShare){try{if(navigator.canShare({files:[new File([new Blob(["x"])],"t.png",{type:"image/png"})]}))$("share").hidden=false}catch(e){}}
 $("share").onclick=async()=>{if(!bg)return;const b=await finalBlob();try{await navigator.share({files:[new File([b],"arte-lety.png",{type:"image/png"})]})}catch(e){}};
 </script>
