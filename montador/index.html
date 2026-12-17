@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Montador de artes · Lety</title>
+<meta name="theme-color" content="#f3e6da">
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;1,600&display=swap" rel="stylesheet">
+<script>try{if(localStorage.getItem("tema")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
+<style>
+:root{--bg:#f3e6da;--bg2:#ead6c6;--card:#fffaf5;--ink:#3b2722;--mut:#86706a;--line:#e5d2c3;--acc:#8e1f30;--acc2:#6f1624;--gold:#c79c5e;color-scheme:light}
+:root[data-theme=dark]{--bg:#1d1716;--bg2:#2a201e;--card:#272020;--ink:#f5ebe3;--mut:#b5a49b;--line:#3e3330;--acc:#c9485c;--acc2:#e0687a;--gold:#d8b27a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:linear-gradient(180deg,var(--bg),var(--bg2)) fixed;background-color:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1100px;margin:0 auto;padding:12px 12px 120px}
+.top{display:flex;align-items:center;gap:12px;margin:4px 0 12px}
+.top img{height:74px;width:auto;flex:none}
+.top h1{font-family:"Playfair Display",Georgia,serif;font-weight:600;font-size:clamp(22px,5vw,32px);margin:0;color:var(--acc);line-height:1.1}
+.top p{margin:4px 0 0;color:var(--mut);font-size:13.5px;line-height:1.35}
+.tema{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 11px;font-size:12.5px}
+.lay{display:grid;gap:14px}
+@media(min-width:900px){.lay{grid-template-columns:1fr 330px;align-items:start}}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px;position:relative;min-height:240px;display:flex;align-items:center;justify-content:center}
+.stage canvas{display:block;max-width:100%;touch-action:none;border-radius:8px;background:repeating-conic-gradient(#e9e2dc 0 25%,#fff 0 50%) 0 0/18px 18px}
+.empty{text-align:center;color:var(--mut);padding:30px 16px;font-size:14.5px;line-height:1.5}
+.empty b{color:var(--ink)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.panel h2{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin:0 0 8px}
+.panel section+section{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 12px;font-weight:600;font-size:14.5px;text-decoration:none;color:var(--ink)}
+.btn+.btn{margin-top:8px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.sm{padding:8px 10px;font-size:13px;font-weight:500}
+.btn[hidden]{display:none}
+.row{display:flex;gap:8px}
+.row .btn{margin:0}
+.btn:disabled{opacity:.45;cursor:default}
+label.sl{display:block;font-size:13px;color:var(--mut);margin:10px 0 2px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.thumbs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px}
+.thumbs button{flex:none;width:58px;height:58px;border-radius:10px;border:2px solid var(--line);background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/10px 10px;padding:3px;position:relative}
+.thumbs button[aria-pressed=true]{border-color:var(--acc)}
+.thumbs img{width:100%;height:100%;object-fit:contain}
+.thumbs i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:10px;background:rgba(255,255,255,.75);color:#333;border-radius:8px}
+.msg{font-size:13px;color:var(--acc);min-height:1.2em;margin-top:6px;line-height:1.35}
+.hint{font-size:12.5px;color:var(--mut);line-height:1.4;margin:8px 0 0}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:10px}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -6px 18px rgba(0,0,0,.08)}
+.dock .in{max-width:1100px;margin:0 auto;display:flex;gap:8px}
+.dock .btn{margin:0}
+#sel[hidden]{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <img src="lety-busto.webp" alt="Lety" width="330" height="478">
+    <div><h1>Montador de artes</h1><p>Junte a arte do ChatGPT com as fotos reais, sem deformar ninguém.</p></div>
+    <button class="tema" id="tema" type="button"></button>
+  </div>
+
+  <div class="lay">
+    <div class="stage" id="stage">
+      <canvas id="cv" hidden aria-label="Arte em montagem"></canvas>
+      <div class="empty" id="empty"><b>1.</b> Escolha a arte de fundo feita no ChatGPT.<br><b>2.</b> Adicione as fotos reais. O fundo delas sai sozinho.<br><b>3.</b> Arraste, aumente e gire cada foto. Depois é só baixar.</div>
+    </div>
+
+    <div class="panel">
+      <section>
+        <h2>1 · Arte de fundo</h2>
+        <label class="btn" for="fBg">🖼️ Escolher arte do ChatGPT</label>
+        <input id="fBg" type="file" accept="image/*" hidden>
+        <div class="row" style="margin-top:8px">
+          <button class="btn sm" id="plain" type="button">Fundo liso</button>
+          <input id="plainColor" type="color" value="#f3e6da" aria-label="Cor do fundo liso" style="width:52px;height:40px;border:1.5px solid var(--line);border-radius:10px;padding:2px;background:var(--bg)">
+          <select id="plainSize" aria-label="Formato" style="flex:1;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px">
+            <option value="1080x1350">Post 4:5</option><option value="1080x1080">Quadrado</option><option value="1080x1920">Story 9:16</option>
+          </select>
+        </div>
+      </section>
+      <section>
+        <h2>2 · Fotos reais</h2>
+        <label class="btn pri" for="fPh">➕ Adicionar fotos</label>
+        <input id="fPh" type="file" accept="image/*" multiple hidden>
+        <label class="chk"><input type="checkbox" id="autoCut" checked> Remover o fundo automaticamente</label>
+        <div class="msg" id="msg"></div>
+        <div class="thumbs" id="thumbs" style="margin-top:8px"></div>
+      </section>
+      <section id="sel" hidden>
+        <h2>Foto selecionada</h2>
+        <label class="sl" for="rSize">Tamanho</label><input id="rSize" type="range" min="5" max="250" value="100">
+        <label class="sl" for="rRot">Girar</label><input id="rRot" type="range" min="-180" max="180" value="0">
+        <label class="chk"><input type="checkbox" id="shadow"> Sombra suave</label>
+        <div class="row" style="margin-top:10px">
+          <button class="btn sm" id="flip" type="button">↔ Espelhar</button>
+          <button class="btn sm" id="front" type="button">⬆ Frente</button>
+          <button class="btn sm" id="back" type="button">⬇ Trás</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn sm" id="toggleCut" type="button">Usar com fundo</button>
+          <button class="btn sm" id="del" type="button">🗑 Remover</button>
+        </div>
+        <p class="hint">Arraste a foto na arte. No celular, use dois dedos para aumentar e girar.</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="dock"><div class="in">
+  <button class="btn pri" id="dl" type="button" disabled>⬇ Baixar arte</button>
+  <button class="btn" id="share" type="button" hidden>Compartilhar</button>
+</div></div>
+<a id="dlA" hidden></a>
+
+<script type="module">
+import {removeBackground} from "./bgr.js";
+const $=id=>document.getElementById(id);
+const LOCAL=location.hostname==="localhost";
+const BG_CFG=LOCAL?{publicPath:location.origin+"/__bgdata/"}:{};
+
+// ---- tema ----
+function setTema(d){if(d)document.documentElement.setAttribute("data-theme","dark");else document.documentElement.removeAttribute("data-theme");$("tema").textContent=d?"☀︎ Claro":"☾ Escuro";try{localStorage.setItem("tema",d?"dark":"nude")}catch(e){}}
+$("tema").onclick=()=>setTema(document.documentElement.getAttribute("data-theme")!=="dark");
+setTema(document.documentElement.getAttribute("data-theme")==="dark");
+
+// ---- estado ----
+const cv=$("cv"),ctx=cv.getContext("2d");
+let bg=null;            // canvas com o fundo em resolução cheia
+let items=[];           // {id,src(canvas original),cut(canvas recortado|null),useCut,x,y,s,r,flip,shadow,busy}
+let sel=null,nextId=1,MAXSIDE=2400;
+
+function loadFile(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{res(im)};im.onerror=rej;im.src=u})}
+function toCanvas(im,max){const s=Math.min(1,max/Math.max(im.naturalWidth||im.width,im.naturalHeight||im.height));const c=document.createElement("canvas");c.width=Math.round((im.naturalWidth||im.width)*s);c.height=Math.round((im.naturalHeight||im.height)*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);return c}
+function trim(c){const x=c.getContext("2d"),d=x.getImageData(0,0,c.width,c.height).data;let x0=c.width,y0=c.height,x1=-1,y1=-1;
+  for(let y=0;y<c.height;y++)for(let i=0;i<c.width;i++){if(d[(y*c.width+i)*4+3]>10){if(i<x0)x0=i;if(i>x1)x1=i;if(y<y0)y0=y;if(y>y1)y1=y}}
+  if(x1<0)return c;const o=document.createElement("canvas");o.width=x1-x0+1;o.height=y1-y0+1;o.getContext("2d").drawImage(c,-x0,-y0);return o}
+
+function setBg(c){bg=c;cv.width=c.width;cv.height=c.height;cv.hidden=false;$("empty").hidden=true;$("dl").disabled=false;fit();draw()}
+function fit(){const st=$("stage"),w=st.clientWidth-16,h=Math.max(260,window.innerHeight*(innerWidth<900?.56:.78));const k=Math.min(w/cv.width,h/cv.height);cv.style.width=Math.round(cv.width*k)+"px";cv.style.height=Math.round(cv.height*k)+"px"}
+addEventListener("resize",()=>{if(bg)fit()});
+
+$("fBg").onchange=async e=>{const f=e.target.files[0];if(!f)return;const im=await loadFile(f);setBg(toCanvas(im,MAXSIDE));e.target.value=""};
+$("plain").onclick=()=>{const [w,h]=$("plainSize").value.split("x").map(Number),c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle=$("plainColor").value;x.fillRect(0,0,w,h);c._plain=true;setBg(c)};
+$("plainColor").oninput=()=>{if(bg&&bg._plain)$("plain").click()};
+
+// ---- fotos ----
+$("fPh").onchange=async e=>{
+  const files=[...e.target.files];e.target.value="";if(!files.length)return;
+  if(!bg)$("plain").click();
+  for(const f of files){
+    const im=await loadFile(f),src=toCanvas(im,1600);
+    const it={id:nextId++,src,cut:null,useCut:false,x:bg.width/2,y:bg.height*.55,s:1,r:0,flip:1,shadow:false,busy:false};
+    it.s=Math.min(bg.height*.6/src.height,bg.width*.7/src.width);
+    items.push(it);select(it);
+    if($("autoCut").checked)cutOut(it);
+  }
+  thumbs();draw();
+};
+let queue=Promise.resolve();
+function cutOut(it){
+  it.busy=true;thumbs();
+  queue=queue.then(async()=>{
+    try{
+      msg("Removendo o fundo… na primeira vez demora um pouco (baixando a ferramenta).");
+      const blob=await new Promise(r=>it.src.toBlob(r,"image/png"));
+      const out=await removeBackground(blob,{...BG_CFG,model:"medium",output:{format:"image/png"},progress:(k,c,t)=>{if(k.indexOf("fetch")===0&&t)msg("Preparando o recorte… "+Math.round(c/t*100)+"%")}});
+      const im=await loadFile(out),c=trim(toCanvas(im,1600));
+      const keepH=it.src.height*it.s;it.cut=c;it.useCut=true;it.s=keepH/c.height*Math.min(1,c.height/it.src.height*1.0)||it.s;
+      it.s=Math.min(bg.height*.6/c.height,bg.width*.7/c.width);
+      msg("Fundo removido ✔");
+    }catch(err){console.error(err);msg("Não consegui remover o fundo desta foto. Você pode usá-la com fundo ou tentar outra.")}
+    it.busy=false;thumbs();draw();syncSel();
+  });
+}
+function msg(t){$("msg").textContent=t}
+function img(it){return it.useCut&&it.cut?it.cut:it.src}
+function thumbs(){
+  $("thumbs").innerHTML="";
+  items.forEach(it=>{const b=document.createElement("button");b.type="button";b.setAttribute("aria-pressed",it===sel);b.setAttribute("aria-label","Foto "+it.id);
+    const t=document.createElement("img");t.src=img(it).toDataURL("image/png");b.appendChild(t);
+    if(it.busy){const i=document.createElement("i");i.textContent="recortando…";b.appendChild(i)}
+    b.onclick=()=>{select(it);draw()};$("thumbs").appendChild(b)});
+}
+function select(it){sel=it;$("sel").hidden=!it;syncSel();thumbs()}
+function syncSel(){if(!sel)return;$("rSize").value=Math.round(sel.s/baseS(sel)*100);$("rRot").value=Math.round(sel.r*180/Math.PI);$("shadow").checked=sel.shadow;$("toggleCut").textContent=sel.useCut?"Usar com fundo":"Usar sem fundo";$("toggleCut").disabled=!sel.cut}
+function baseS(it){const c=img(it);return Math.min(bg.height*.6/c.height,bg.width*.7/c.width)}
+$("rSize").oninput=e=>{if(!sel)return;sel.s=baseS(sel)*e.target.value/100;draw()};
+$("rRot").oninput=e=>{if(!sel)return;sel.r=e.target.value*Math.PI/180;draw()};
+$("shadow").onchange=e=>{if(sel){sel.shadow=e.target.checked;draw()}};
+$("flip").onclick=()=>{if(sel){sel.flip*=-1;draw()}};
+$("front").onclick=()=>{if(sel){items=items.filter(i=>i!==sel);items.push(sel);thumbs();draw()}};
+$("back").onclick=()=>{if(sel){items=items.filter(i=>i!==sel);items.unshift(sel);thumbs();draw()}};
+$("del").onclick=()=>{if(sel){items=items.filter(i=>i!==sel);select(items[items.length-1]||null);thumbs();draw()}};
+$("toggleCut").onclick=()=>{if(sel&&sel.cut){const h=img(sel).height*sel.s;sel.useCut=!sel.useCut;sel.s=h/img(sel).height;syncSel();thumbs();draw()}};
+
+// ---- desenho ----
+function drawItem(x,it){
+  const c=img(it),w=c.width*it.s,h=c.height*it.s;
+  x.save();x.translate(it.x,it.y);x.rotate(it.r);x.scale(it.flip,1);
+  if(it.shadow){x.shadowColor="rgba(0,0,0,.28)";x.shadowBlur=Math.max(w,h)*.04;x.shadowOffsetY=Math.max(w,h)*.015}
+  x.imageSmoothingQuality="high";x.drawImage(c,-w/2,-h/2,w,h);x.restore();
+}
+function draw(){
+  if(!bg)return;ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(bg,0,0);
+  items.forEach(it=>drawItem(ctx,it));
+  if(sel&&items.includes(sel)){const c=img(sel),w=c.width*sel.s,h=c.height*sel.s,lw=Math.max(2,cv.width/400);
+    ctx.save();ctx.translate(sel.x,sel.y);ctx.rotate(sel.r);ctx.setLineDash([lw*4,lw*3]);ctx.lineWidth=lw;ctx.strokeStyle="#8e1f30";ctx.strokeRect(-w/2,-h/2,w,h);ctx.restore()}
+}
+
+// ---- gestos ----
+const ptrs=new Map();let drag=null;
+function toCv(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}}
+function hit(p){for(let i=items.length-1;i>=0;i--){const it=items[i],c=img(it),w=c.width*it.s,h=c.height*it.s;const dx=p.x-it.x,dy=p.y-it.y,co=Math.cos(-it.r),si=Math.sin(-it.r);const lx=dx*co-dy*si,ly=dx*si+dy*co;if(Math.abs(lx)<=w/2&&Math.abs(ly)<=h/2)return it}return null}
+cv.addEventListener("pointerdown",e=>{const p=toCv(e);ptrs.set(e.pointerId,p);cv.setPointerCapture(e.pointerId);
+  if(ptrs.size===1){const it=hit(p);if(it){select(it);drag={it,ox:p.x-it.x,oy:p.y-it.y}}else{drag=null}draw()}
+  else if(ptrs.size===2&&sel){const [a,b]=[...ptrs.values()];drag={pinch:true,it:sel,d0:Math.hypot(b.x-a.x,b.y-a.y),a0:Math.atan2(b.y-a.y,b.x-a.x),s0:sel.s,r0:sel.r}}});
+cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;const p=toCv(e);ptrs.set(e.pointerId,p);if(!drag)return;
+  if(drag.pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()];drag.it.s=drag.s0*Math.hypot(b.x-a.x,b.y-a.y)/drag.d0;drag.it.r=drag.r0+Math.atan2(b.y-a.y,b.x-a.x)-drag.a0;syncSel();draw()}
+  else if(!drag.pinch){drag.it.x=p.x-drag.ox;drag.it.y=p.y-drag.oy;draw()}});
+function up(e){ptrs.delete(e.pointerId);if(ptrs.size<2&&drag&&drag.pinch)drag=null;if(!ptrs.size)drag=null}
+cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
+cv.addEventListener("wheel",e=>{if(!sel)return;e.preventDefault();sel.s*=e.deltaY<0?1.05:1/1.05;syncSel();draw()},{passive:false});
+
+// ---- exportar ----
+function finalBlob(){const c=document.createElement("canvas");c.width=bg.width;c.height=bg.height;const x=c.getContext("2d");x.drawImage(bg,0,0);items.forEach(it=>drawItem(x,it));return new Promise(r=>c.toBlob(r,"image/png"))}
+$("dl").onclick=async()=>{const b=await finalBlob(),a=$("dlA");a.href=URL.createObjectURL(b);a.download="arte-lety.png";a.click()};
+if(navigator.canShare){try{if(navigator.canShare({files:[new File([new Blob(["x"])],"t.png",{type:"image/png"})]}))$("share").hidden=false}catch(e){}}
+$("share").onclick=async()=>{if(!bg)return;const b=await finalBlob();try{await navigator.share({files:[new File([b],"arte-lety.png",{type:"image/png"})]})}catch(e){}};
+</script>
+</body>
+</html>
