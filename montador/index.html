@@ -148,7 +148,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
       <section id="selBox" hidden>
         <h2 id="selTitle">Selecionado</h2>
         <div id="pPhoto">
-          <div class="prot">🔒 <span>Foto original protegida: só muda posição, tamanho, recorte do fundo e luz/cor. Rosto e corpo nunca são redesenhados.</span></div>
+          <div class="prot">🔒 <span>Camada bloqueada: nenhuma IA desenha nesta foto. Só posição, tamanho, máscara de fundo e luz/cor (reversíveis). O original é conferido antes de exportar.</span></div>
           <div class="g2"><button class="btn sm" id="cutBtn" type="button">Remover fundo</button><button class="btn sm" id="flip" type="button">↔ Espelhar</button></div>
           <label class="chk"><input type="checkbox" id="shadow"> Sombra suave</label>
         </div>
@@ -219,7 +219,14 @@ const fmtCm=px=>(px/PXCM).toFixed(1).replace(".",",");
 
 // ---------- foto protegida ----------
 // guarda sempre o original; o recorte de fundo e os ajustes de luz geram cópias derivadas
-function newPhoto(src){return{src,cut:null,useCut:false,adj:{b:100,c:100,s:100},_k:"",_c:null,busy:false}}
+// REGRA ESTRUTURAL: o original da foto é uma camada bloqueada.
+// - nenhum código escreve nos pixels de p.src (só leitura: drawImage/getImageData)
+// - nenhum modelo de IA gera ou redesenha pixels da pessoa
+// - o recorte de fundo usa a IA SÓ para calcular uma máscara (transparência);
+//   as cores de cada pixel visível vêm do original, copiadas byte a byte
+// - a assinatura (SHA-256) dos pixels originais é conferida antes de exportar
+async function sig(c){const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;const h=await crypto.subtle.digest("SHA-256",d.buffer);return[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("")}
+function newPhoto(src){const p={src,cut:null,cutBox:null,useCut:false,adj:{b:100,c:100,s:100},_k:"",_c:null,busy:false,sig:null};sig(src).then(h=>p.sig=h);return p}
 function photoCanvas(p){
   const base=p.useCut&&p.cut?p.cut:p.src,a=p.adj,k=(p.useCut&&p.cut?"c":"o")+a.b+"_"+a.c+"_"+a.s;
   if(a.b===100&&a.c===100&&a.s===100)return base;
@@ -237,7 +244,11 @@ function cutOut(p,after){
     try{msg("Removendo o fundo… na primeira vez demora um pouco.");
       const blob=await new Promise(r=>p.src.toBlob(r,"image/png"));
       const out=await removeBackground(blob,{...BG_CFG,model:"medium",output:{format:"image/png"},progress:(k,c,t)=>{if(k.indexOf("fetch")===0&&t)msg("Preparando o recorte… "+Math.round(c/t*100)+"%")}});
-      p.cut=trim(toCanvas(await loadFile(out),1800));p.useCut=true;p._k="";msg("Fundo removido ✔ (a pessoa não foi alterada)");
+      const mk=document.createElement("canvas");mk.width=p.src.width;mk.height=p.src.height;const mx=mk.getContext("2d");mx.drawImage(await loadFile(out),0,0,mk.width,mk.height);
+      const a=mx.getImageData(0,0,mk.width,mk.height).data,orig=p.src.getContext("2d").getImageData(0,0,mk.width,mk.height),o=orig.data;
+      for(let i=3;i<o.length;i+=4)o[i]=a[i];      // só a transparência muda; R,G,B continuam os do original
+      const c=document.createElement("canvas");c.width=mk.width;c.height=mk.height;c.getContext("2d").putImageData(orig,0,0);
+      p.cut=trim(c);p.useCut=true;p._k="";msg("Fundo removido ✔ (só a máscara foi calculada; os pixels da pessoa são os originais)");
       if(after)after();
     }catch(e){console.error(e);msg("Não consegui remover o fundo desta foto. Ela continua com o fundo original.")}
     p.busy=false;commit();layers();syncSel();draw();
@@ -429,11 +440,13 @@ async function finalBlob(){const c=document.createElement("canvas");c.width=bg.w
   const b=await new Promise(r=>c.toBlob(r,"image/png"));return bg.print?withDpi(b,300):b}
 function bbox(it){const d=dims(it),co=Math.abs(Math.cos(it.r)),si=Math.abs(Math.sin(it.r)),w=d.w*co+d.h*si,h=d.w*si+d.h*co;return{x0:it.x-w/2,x1:it.x+w/2,y0:it.y-h/2,y1:it.y+h/2}}
 const label=it=>it.type==="photo"?"uma foto":it.type==="frame"?"uma moldura":`a frase “${String(it.text).split("\n")[0].slice(0,18)}”`;
-function checks(){const L=[],m=PXMM*5,ok=t=>L.push(["✔",t]),warn=t=>L.push(["⚠",t]);
+async function checks(){const L=[],m=PXMM*5,ok=t=>L.push(["✔",t]),warn=t=>L.push(["⚠",t]);
   if(bg.print)ok(`Dimensão: ${$("dim").textContent}.`);else warn(`Sem medida de impressão: sai no tamanho original (${bg.width} × ${bg.height} px).`);
   ok("Proporções preservadas: nada foi esticado nem achatado.");
   const ph=items.filter(i=>i.type==="photo"||i.photo);
-  if(ph.length)ok(`${ph.length} foto(s) original(is) inserida(s) por camadas, sem geração de IA. Rostos e corpos intactos.`);
+  if(ph.length){let bad=0;for(const it of ph){const p=it.img||it.photo;if(!p.sig||await sig(p.src)!==p.sig)bad++}
+    if(bad){L.push(["✖",`${bad} foto(s) com o original alterado. Exportação bloqueada.`]);L.blocked=true}
+    else ok(`${ph.length} foto(s) original(is) verificada(s): pixels idênticos ao arquivo recebido (assinatura conferida). Inseridas por camadas, sem geração de IA.`)}
   const adj=ph.map(i=>i.img||i.photo).filter(p=>p.adj.b!==100||p.adj.c!==100||p.adj.s!==100);if(adj.length)ok(`${adj.length} foto(s) com ajuste leve de luz/cor (original guardado).`);
   const empty=items.filter(i=>i.type==="frame"&&!i.photo);if(empty.length)warn(`${empty.length} moldura(s) sem foto: o interior sai vazio, mostrando o fundo.`);
   const cut=items.filter(i=>{const b=bbox(i);return b.x0<0||b.y0<0||b.x1>bg.width||b.y1>bg.height});cut.forEach(i=>warn(`Elemento cortado na borda: ${label(i)}.`));
@@ -441,8 +454,8 @@ function checks(){const L=[],m=PXMM*5,ok=t=>L.push(["✔",t]),warn=t=>L.push(["�
   if(!items.some(i=>i.type==="text"))L.push(["·","Nenhuma frase na arte. Confira se era isso mesmo."]);else ok("Revise a grafia das frases antes de imprimir.");
   if($("fade").checked)ok("Bordas esbranquiçadas só no fundo (fotos e frases intactas).");
   return L}
-$("dl").onclick=()=>{if(!bg)return;const L=checks();$("chkList").innerHTML="";L.forEach(([i,t])=>{const li=document.createElement("li"),b=document.createElement("b"),s=document.createElement("span");b.textContent=i;s.textContent=t;li.append(b,s);$("chkList").appendChild(li)});
-  $("chkGo").textContent=L.some(l=>l[0]==="⚠")?"Baixar mesmo assim":"Baixar PNG";$("chk").hidden=false};
+$("dl").onclick=async()=>{if(!bg)return;const L=await checks();$("chkList").innerHTML="";L.forEach(([i,t])=>{const li=document.createElement("li"),b=document.createElement("b"),s=document.createElement("span");b.textContent=i;s.textContent=t;li.append(b,s);$("chkList").appendChild(li)});
+  $("chkGo").textContent=L.some(l=>l[0]==="⚠")?"Baixar mesmo assim":"Baixar PNG";$("chkGo").disabled=!!L.blocked;$("chkShare").disabled=!!L.blocked;$("chk").hidden=false};
 $("chkBack").onclick=()=>$("chk").hidden=true;
 $("chkGo").onclick=async()=>{const b=await finalBlob(),a=$("dlA");a.href=URL.createObjectURL(b);a.download=bg.print?"arte-caneca-lety.png":"arte-lety.png";a.click();$("chk").hidden=true};
 try{if(navigator.canShare&&navigator.canShare({files:[new File([new Blob(["x"])],"t.png",{type:"image/png"})]}))$("chkShare").hidden=false}catch(e){}
