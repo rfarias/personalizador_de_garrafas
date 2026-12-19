@@ -116,7 +116,8 @@ input[type=range]{width:100%;accent-color:var(--acc)}
         <label class="btn" for="fBg">🖼️ Arte de fundo (ChatGPT)</label>
         <input id="fBg" type="file" accept="image/*" hidden>
         <div class="g2 mt"><button class="btn sm" id="plain" type="button">Fundo liso</button><input id="plainColor" class="in" type="color" value="#ffffff" aria-label="Cor do fundo liso"></div>
-        <div id="bgPosBox" hidden><label class="sl" for="bgPos"><span>Posição da arte no formato</span></label><input id="bgPos" type="range" min="0" max="100" value="50"></div>
+        <select id="bgFit" class="in mt" aria-label="Encaixe da arte"><option value="contain" selected>Arte inteira, sem cortar (sobra fica branca)</option><option value="cover">Preencher o formato (corta as sobras)</option></select>
+        <div id="bgPosBox" hidden><label class="sl" for="bgPos"><span>Posição da arte</span></label><input id="bgPos" type="range" min="0" max="100" value="50"></div>
         <label class="chk"><input type="checkbox" id="fade"> Esbranquiçar as bordas (só o fundo)</label>
         <div id="fadeBox" hidden>
           <label class="sl" for="fadeAmt"><span>Suavidade</span><span id="fadeV">18%</span></label><input id="fadeAmt" type="range" min="4" max="40" value="18">
@@ -269,11 +270,11 @@ const cv=$("cv"),ctx=cv.getContext("2d");
 let bg=null,bgSrc=null,bgColor=null,items=[],sel=null,nextId=1,comparing=false;
 let hist=[],fut=[];
 const P=new Map();function pid(p){if(!p._id){p._id="p"+Math.random().toString(36).slice(2);P.set(p._id,p)}return p._id}
-function snap(){return JSON.stringify({b:{c:bgColor,p:$("bgPos").value,f:$("fade").checked,a:$("fadeAmt").value,s:[$("fL").checked,$("fR").checked,$("fT").checked,$("fB").checked]},
+function snap(){return JSON.stringify({b:{c:bgColor,fit:$("bgFit").value,p:$("bgPos").value,f:$("fade").checked,a:$("fadeAmt").value,s:[$("fL").checked,$("fR").checked,$("fT").checked,$("fB").checked]},
   i:items.map(it=>({...it,mask:undefined,_cc:undefined,_ck:undefined,photo:undefined,img:undefined,_p:it.photo?pid(it.photo):null,_i:it.img?pid(it.img):null,_pa:it.photo?{...it.photo.adj,u:it.photo.useCut}:null,_ia:it.img?{...it.img.adj,u:it.img.useCut}:null}))})}
 let last="";
 function commit(){if(!bg)return;const s=snap();if(s===last)return;if(last)hist.push(last);if(hist.length>60)hist.shift();fut=[];last=s;undoBtns()}
-function restore(s){const o=JSON.parse(s),sid=sel&&sel.id;bgColor=o.b.c;$("bgPos").value=o.b.p;$("fade").checked=o.b.f;$("fadeAmt").value=o.b.a;[$("fL").checked,$("fR").checked,$("fT").checked,$("fB").checked]=o.b.s;
+function restore(s){const o=JSON.parse(s),sid=sel&&sel.id;bgColor=o.b.c;if(o.b.fit)$("bgFit").value=o.b.fit;$("bgPos").value=o.b.p;$("fade").checked=o.b.f;$("fadeAmt").value=o.b.a;[$("fL").checked,$("fR").checked,$("fT").checked,$("fB").checked]=o.b.s;
   items=o.i.map(it=>{const n={...it};
     if(it._p){n.photo=P.get(it._p);const a=it._pa;n.photo.adj={b:a.b,c:a.c,s:a.s};n.photo.useCut=a.u}
     if(it._i){n.img=P.get(it._i);const a=it._ia;n.img.adj={b:a.b,c:a.c,s:a.s};n.img.useCut=a.u}
@@ -291,7 +292,8 @@ function fmtSize(){const v=$("fmt").value;
 function buildBg(noCommit){
   const f=fmtSize(),c=document.createElement("canvas");c.width=f.w;c.height=f.h;const x=c.getContext("2d");
   x.fillStyle=bgColor||"#ffffff";x.fillRect(0,0,f.w,f.h);let over=false;
-  if(bgSrc&&!bgColor){const k=Math.max(f.w/bgSrc.width,f.h/bgSrc.height),w=bgSrc.width*k,h=bgSrc.height*k,t=$("bgPos").value/100;
+  const FIT=(a,b)=>$("bgFit").value==="cover"?Math.max(a,b):Math.min(a,b);
+  if(bgSrc&&!bgColor){const k=FIT(f.w/bgSrc.width,f.h/bgSrc.height),w=bgSrc.width*k,h=bgSrc.height*k,t=$("bgPos").value/100;
     over=Math.abs(w-f.w)>2||Math.abs(h-f.h)>2;x.imageSmoothingQuality="high";x.drawImage(bgSrc,(f.w-w)*t,(f.h-h)*t,w,h)}
   const raw=document.createElement("canvas");raw.width=f.w;raw.height=f.h;raw.getContext("2d").drawImage(c,0,0);
   if($("fade").checked){const a=$("fadeAmt").value/100;
@@ -300,7 +302,7 @@ function buildBg(noCommit){
       g.addColorStop(0,"rgba(255,255,255,1)");g.addColorStop(.35,"rgba(255,255,255,.72)");g.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=g;x.fillRect(0,0,f.w,f.h)})}
   $("bgPosBox").hidden=!over;
   const old=bg;bg=c;bg.raw=raw;bg.print=f.print;
-  if(bgSrc&&!bgColor){const k=Math.max(f.w/bgSrc.width,f.h/bgSrc.height),t=$("bgPos").value/100;bg.map={k,ox:(f.w-bgSrc.width*k)*t,oy:(f.h-bgSrc.height*k)*t}}else bg.map={k:1,ox:0,oy:0};
+  if(bgSrc&&!bgColor){const k=FIT(f.w/bgSrc.width,f.h/bgSrc.height),t=$("bgPos").value/100;bg.map={k,ox:(f.w-bgSrc.width*k)*t,oy:(f.h-bgSrc.height*k)*t}}else bg.map={k:1,ox:0,oy:0};
   if(old&&(old.width!==c.width||old.height!==c.height)){const sx=c.width/old.width,sy=c.height/old.height,ss=Math.min(sx,sy);
     items.forEach(it=>{if(it.type==="slot")return;it.x*=sx;it.y*=sy;if(it.type==="photo")it.s*=ss;if(it.type==="frame"){it.w*=ss;it.h*=ss}if(it.type==="text")it.size*=ss})}
   items=items.filter(it=>{if(it.type!=="slot")return true;if(bgColor||!bgSrc)return false;const pt=fromSrc(it.seed),r=detectSlot(pt.x,pt.y);if(r.err)return false;Object.assign(it,{x:r.x,y:r.y,w:r.w,h:r.h,mask:r.mask,_ck:""});return true});
@@ -312,11 +314,14 @@ function buildBg(noCommit){
 function ensureBg(){if(!bg){bgColor=$("plainColor").value;buildBg(true)}}
 function fit(){const st=$("stage"),w=st.clientWidth-16,h=innerWidth<960?Math.max(150,innerHeight*.36):Math.max(260,innerHeight*.6);const k=Math.min(w/cv.width,h/cv.height);cv.style.width=Math.round(cv.width*k)+"px";cv.style.height=Math.round(cv.height*k)+"px"}
 addEventListener("resize",()=>{if(bg)fit()});
-$("fBg").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;bgSrc=toCanvas(await loadFile(f),4200);bgColor=null;$("bgPos").value=50;buildBg()};
+$("fBg").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;bgSrc=toCanvas(await loadFile(f),4200);bgColor=null;$("bgPos").value=50;buildBg();
+  const hc=Math.round(23*bgSrc.height/bgSrc.width*10)/10,fs=fmtSize();
+  if(fs.print&&Math.abs((fs.hcm||0)-hc)>.3){$("cW").value=23;$("cH").value=hc;msg(`A arte veio na proporção de 23 × ${String(hc).replace(".",",")} cm. Para não sobrar branco, escolha "Outra medida" no formato (já deixei preenchido).`)}};
 $("plain").onclick=()=>{bgColor=$("plainColor").value;buildBg()};
 $("plainColor").oninput=()=>{if(bgColor){bgColor=$("plainColor").value;buildBg(true)}};$("plainColor").onchange=()=>commit();
 $("fmt").onchange=()=>{$("customRow").hidden=$("fmt").value!=="custom";if(bg)buildBg()};
 $("cW").onchange=$("cH").onchange=()=>{if(bg)buildBg()};
+$("bgFit").onchange=()=>{if(bg)buildBg()};
 $("bgPos").oninput=()=>buildBg(true);$("bgPos").onchange=()=>commit();
 $("fade").onchange=()=>{$("fadeBox").hidden=!$("fade").checked;if(bg)buildBg()};
 $("fadeAmt").oninput=()=>{$("fadeV").textContent=$("fadeAmt").value+"%";if(bg)buildBg(true)};$("fadeAmt").onchange=()=>commit();
@@ -325,15 +330,18 @@ $("fadeAmt").oninput=()=>{$("fadeV").textContent=$("fadeAmt").value+"%";if(bg)bu
 // ---------- espaço da moldura na arte pronta (processamento convencional de imagem, sem IA) ----------
 // a partir do ponto tocado, cresce a região de cor parecida (o "miolo" vazio da moldura),
 // preenche buracos (ícones/textos de "foto aqui"), e gera uma máscara com borda suave
+// "xadrez falso": o ChatGPT desenha o quadriculado de transparência com pixels brancos/cinza-claros sem cor
+const NEU=(d,k)=>{const r=d[k],g=d[k+1],b=d[k+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);return mx-mn<=10&&mn>=212};
 function detectSlot(cx,cy,col){
-  const W=bg.width,H=bg.height,S=Math.min(1,1000/Math.max(W,H)),w=Math.max(1,Math.round(W*S)),h=Math.max(1,Math.round(H*S));
+  const W=bg.width,H=bg.height,S=Math.min(1,1400/Math.max(W,H)),w=Math.max(1,Math.round(W*S)),h=Math.max(1,Math.round(H*S));
   const sm=document.createElement("canvas");sm.width=w;sm.height=h;const sx=sm.getContext("2d",{willReadFrequently:true});sx.drawImage(bg.raw,0,0,w,h);
   const d=sx.getImageData(0,0,w,h).data,X=Math.max(1,Math.min(w-2,Math.round(cx*S))),Y=Math.max(1,Math.min(h-2,Math.round(cy*S)));
   let r=0,g=0,b=0;if(col){[r,g,b]=col}else{for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const k=((Y+j)*w+X+i)*4;r+=d[k];g+=d[k+1];b+=d[k+2]}r/=9;g/=9;b/=9}
   const T=+($("slotTol")?.value||40),M=new Uint8Array(w*h),st=[Y*w+X];M[Y*w+X]=1;let n=0;
+  const neu=col?col.neu:NEU(d,(Y*w+X)*4),ok=neu?(k=>NEU(d,k)):(k=>Math.abs(d[k]-r)+Math.abs(d[k+1]-g)+Math.abs(d[k+2]-b)<T);
   while(st.length){const q=st.pop();n++;const x=q%w,y=(q-x)/w;
     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const nq=ny*w+nx;if(M[nq])continue;const k=nq*4;
-      if(Math.abs(d[k]-r)+Math.abs(d[k+1]-g)+Math.abs(d[k+2]-b)<T){M[nq]=1;st.push(nq)}}}
+      if(ok(k)){M[nq]=1;st.push(nq)}}}
   if(n>w*h*.5)return{err:"Essa área parece ser o fundo da arte, não o espaço de uma moldura. Toque bem no meio do espaço vazio da moldura."};
   if(n<w*h*.004)return{err:"Não encontrei um espaço de moldura aqui. Toque bem no meio do espaço vazio."};
   let x0=w,y0=h,x1=0,y1=0;for(let i=0;i<w*h;i++)if(M[i]){const x=i%w,y=(i-x)/w;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
@@ -358,21 +366,22 @@ function toSrc(p){const m=bg.map;return{x:(p.x-m.ox)/m.k,y:(p.y-m.oy)/m.k}}
 function fromSrc(p){const m=bg.map;return{x:p.x*m.k+m.ox,y:p.y*m.k+m.oy}}
 // procura sozinho todos os miolos de moldura: regiões lisas, fechadas, sem encostar na borda
 function findAllSlots(){
-  const W=bg.width,H=bg.height,S=Math.min(1,480/Math.max(W,H)),w=Math.round(W*S),h=Math.round(H*S);
+  const W=bg.width,H=bg.height,S=Math.min(1,900/Math.max(W,H)),w=Math.round(W*S),h=Math.round(H*S);
   const sm=document.createElement("canvas");sm.width=w;sm.height=h;const sx=sm.getContext("2d",{willReadFrequently:true});sx.drawImage(bg.raw,0,0,w,h);
   const d=sx.getImageData(0,0,w,h).data,L=new Int32Array(w*h).fill(-1),T=40,seeds=[];let lab=0;
-  for(let i0=0;i0<w*h;i0++){if(L[i0]>=0)continue;const k0=i0*4,r=d[k0],g=d[k0+1],b=d[k0+2],st=[i0],px=[];L[i0]=lab;let x0=w,y0=h,x1=0,y1=0,edge=false;
+  for(let i0=0;i0<w*h;i0++){if(L[i0]>=0)continue;const k0=i0*4,r=d[k0],g=d[k0+1],b=d[k0+2],st=[i0],px=[],neu=NEU(d,k0);L[i0]=lab;let x0=w,y0=h,x1=0,y1=0,edge=false;
     while(st.length){const q=st.pop();px.push(q);const x=q%w,y=(q-x)/w;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(x===0||y===0||x===w-1||y===h-1)edge=true;
       if(x>0)tryP(q-1);if(x<w-1)tryP(q+1);if(y>0)tryP(q-w);if(y<h-1)tryP(q+w)}
-    function tryP(nq){if(L[nq]>=0)return;const k=nq*4;if(Math.abs(d[k]-r)+Math.abs(d[k+1]-g)+Math.abs(d[k+2]-b)<T){L[nq]=lab;st.push(nq)}}
+    function tryP(nq){if(L[nq]>=0)return;const k=nq*4;if(neu?NEU(d,k):(!NEU(d,k)&&Math.abs(d[k]-r)+Math.abs(d[k+1]-g)+Math.abs(d[k+2]-b)<T)){L[nq]=lab;st.push(nq)}}
     const n=px.length,bwid=x1-x0+1,bhei=y1-y0+1,ar=bwid/bhei;
     if(!edge&&n>w*h*.012&&n<w*h*.45&&n>bwid*bhei*.5&&ar>.2&&ar<5){
       const cx=(x0+x1)/2,cy=(y0+y1)/2;let best=px[0],bd=1e9,mr=0,mg=0,mb=0;for(const q of px){const x=q%w,y=(q-x)/w,dd=(x-cx)**2+(y-cy)**2;if(dd<bd){bd=dd;best=q}mr+=d[q*4];mg+=d[q*4+1];mb+=d[q*4+2]}
       mr/=n;mg/=n;mb/=n;let vv=0;for(const q of px){const k=q*4;vv+=Math.abs(d[k]-mr)+Math.abs(d[k+1]-mg)+Math.abs(d[k+2]-mb)}vv/=n;
       // contraste na borda: anel de pixels logo fora da região, 2 px para fora
       let cs=0,cn=0;for(const q of px){const x=q%w,y=(q-x)/w;for(const [dx,dy] of [[2,0],[-2,0],[0,2],[0,-2]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const nq=ny*w+nx;if(L[nq]===lab)continue;const k=nq*4;cs+=Math.abs(d[k]-mr)+Math.abs(d[k+1]-mg)+Math.abs(d[k+2]-mb);cn++}}
-      const stat={var:vv,edge:cn?cs/cn:0,fill:n/(bwid*bhei)};
-      seeds.push({x:(best%w+.5)/S,y:(Math.floor(best/w)+.5)/S,col:[mr,mg,mb],stat})}
+      const stat={var:vv,edge:cn?cs/cn:0,fill:n/(bwid*bhei),neu};
+      const c=[mr,mg,mb];c.neu=neu;
+      seeds.push({x:(best%w+.5)/S,y:(Math.floor(best/w)+.5)/S,col:c,stat})}
     lab++}
   return seeds;
 }
@@ -381,7 +390,7 @@ function prepCount(){return items.filter(i=>i.type==="slot").length}
 function prepText(){const n=prepCount();$("prepTx").textContent=(n?`${n} miolo(s) marcado(s) como transparente(s).`:"Nenhum miolo marcado.")+" Toque numa área marcada para tirar, ou no meio de um miolo não marcado para incluir."}
 $("prepBtn").onclick=()=>{if(!bgSrc||bgColor){msg("Coloque primeiro a arte do ChatGPT como fundo.");return}
   const seeds=findAllSlots();let added=0;
-  for(const pt of seeds){if(slotAt(pt))continue;if(pt.stat.var>10||pt.stat.edge<60)continue; // miolo liso e contorno bem marcado
+  for(const pt of seeds){if(slotAt(pt))continue;if(pt.stat.neu?pt.stat.edge<35:(pt.stat.var>10||pt.stat.edge<60))continue; // miolo liso e contorno bem marcado
     const r=detectSlot(pt.x,pt.y,pt.col);if(r.err||r.solid<.8)continue;
     items.push({id:nextId++,type:"slot",x:r.x,y:r.y,w:r.w,h:r.h,r:0,mask:r.mask,seed:toSrc(pt),photo:null,z:1,px:0,py:0});added++}
   prepMode=true;$("prepBox").hidden=false;sel=null;$("selBox").hidden=true;prepText();layers();draw();commit();
