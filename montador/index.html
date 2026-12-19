@@ -135,6 +135,9 @@ input[type=range]{width:100%;accent-color:var(--acc)}
           <button class="btn sm" id="addText" type="button">T Frase</button>
         </div>
         <input id="fPh" type="file" accept="image/*" multiple hidden>
+        <button class="btn mt" id="slotBtn" type="button">📍 Encaixar foto na moldura da arte</button>
+        <input id="fSlot" type="file" accept="image/*" hidden>
+        <p class="hint">No computador, você também pode arrastar a foto direto para dentro da moldura da arte.</p>
         <select id="tpl" class="in mt" aria-label="Modelos prontos">
           <option value="">Modelos prontos…</option>
           <option value="fv">Foto na frente + frase no verso (7,5 cm, 5 cm entre eles)</option>
@@ -153,15 +156,16 @@ input[type=range]{width:100%;accent-color:var(--acc)}
           <label class="chk"><input type="checkbox" id="shadow"> Sombra suave</label>
         </div>
         <div id="pFrame">
-          <div class="g2"><div><label class="sl" for="fwI"><span>Largura (cm)</span></label><input id="fwI" class="in" type="number" step="0.1" min="1"></div><div><label class="sl" for="fhI"><span>Altura (cm)</span></label><input id="fhI" class="in" type="number" step="0.1" min="1"></div></div>
+          <div id="frOnly"><div class="g2"><div><label class="sl" for="fwI"><span>Largura (cm)</span></label><input id="fwI" class="in" type="number" step="0.1" min="1"></div><div><label class="sl" for="fhI"><span>Altura (cm)</span></label><input id="fhI" class="in" type="number" step="0.1" min="1"></div></div>
           <div class="g2 mt"><select id="shape" class="in" aria-label="Formato da moldura"><option value="sq">Quadrada</option><option value="rd">Cantos arredondados</option><option value="ci">Círculo / oval</option></select>
-            <div class="g2"><input id="bCol" class="in" type="color" value="#c79c5e" aria-label="Cor da borda"><select id="bW" class="in" aria-label="Espessura da borda"><option value="0">Sem borda</option><option value="0.5">0,5 mm</option><option value="1">1 mm</option><option value="2">2 mm</option></select></div></div>
+            <div class="g2"><input id="bCol" class="in" type="color" value="#c79c5e" aria-label="Cor da borda"><select id="bW" class="in" aria-label="Espessura da borda"><option value="0">Sem borda</option><option value="0.5">0,5 mm</option><option value="1">1 mm</option><option value="2">2 mm</option></select></div></div></div>
           <div class="g2 mt"><label class="btn sm" for="fFr" id="frPhLbl">＋ Foto na moldura</label><button class="btn sm" id="frRm" type="button">Tirar foto</button></div>
           <input id="fFr" type="file" accept="image/*" hidden>
           <div id="frPhBox">
             <div class="prot" style="margin-top:8px">🔒 <span>Foto original protegida dentro da moldura.</span></div>
             <label class="sl" for="frZ"><span>Zoom da foto</span><span id="frZV"></span></label><input id="frZ" type="range" min="100" max="400" value="100">
-            <label class="chk"><input type="checkbox" id="frPan"> Arrastar move a foto dentro da moldura</label>
+            <label class="chk" id="frPanL"><input type="checkbox" id="frPan"> Arrastar move a foto dentro da moldura</label>
+            <p class="hint" id="slotHint">Arraste na arte para posicionar a foto dentro do espaço. No celular, dois dedos dão zoom.</p>
           </div>
         </div>
         <div id="pText">
@@ -261,7 +265,7 @@ let bg=null,bgSrc=null,bgColor=null,items=[],sel=null,nextId=1,comparing=false;
 let hist=[],fut=[];
 const P=new Map();function pid(p){if(!p._id){p._id="p"+Math.random().toString(36).slice(2);P.set(p._id,p)}return p._id}
 function snap(){return JSON.stringify({b:{c:bgColor,p:$("bgPos").value,f:$("fade").checked,a:$("fadeAmt").value,s:[$("fL").checked,$("fR").checked,$("fT").checked,$("fB").checked]},
-  i:items.map(it=>({...it,photo:undefined,img:undefined,_p:it.photo?pid(it.photo):null,_i:it.img?pid(it.img):null,_pa:it.photo?{...it.photo.adj,u:it.photo.useCut}:null,_ia:it.img?{...it.img.adj,u:it.img.useCut}:null}))})}
+  i:items.map(it=>({...it,mask:undefined,_cc:undefined,_ck:undefined,photo:undefined,img:undefined,_p:it.photo?pid(it.photo):null,_i:it.img?pid(it.img):null,_pa:it.photo?{...it.photo.adj,u:it.photo.useCut}:null,_ia:it.img?{...it.img.adj,u:it.img.useCut}:null}))})}
 let last="";
 function commit(){if(!bg)return;const s=snap();if(s===last)return;if(last)hist.push(last);if(hist.length>60)hist.shift();fut=[];last=s;undoBtns()}
 function restore(s){const o=JSON.parse(s),sid=sel&&sel.id;bgColor=o.b.c;$("bgPos").value=o.b.p;$("fade").checked=o.b.f;$("fadeAmt").value=o.b.a;[$("fL").checked,$("fR").checked,$("fT").checked,$("fB").checked]=o.b.s;
@@ -291,8 +295,11 @@ function buildBg(noCommit){
       g.addColorStop(0,"rgba(255,255,255,1)");g.addColorStop(.35,"rgba(255,255,255,.72)");g.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=g;x.fillRect(0,0,f.w,f.h)})}
   $("bgPosBox").hidden=!over;
   const old=bg;bg=c;bg.raw=raw;bg.print=f.print;
+  if(bgSrc&&!bgColor){const k=Math.max(f.w/bgSrc.width,f.h/bgSrc.height),t=$("bgPos").value/100;bg.map={k,ox:(f.w-bgSrc.width*k)*t,oy:(f.h-bgSrc.height*k)*t}}else bg.map={k:1,ox:0,oy:0};
   if(old&&(old.width!==c.width||old.height!==c.height)){const sx=c.width/old.width,sy=c.height/old.height,ss=Math.min(sx,sy);
-    items.forEach(it=>{it.x*=sx;it.y*=sy;if(it.type==="photo")it.s*=ss;if(it.type==="frame"){it.w*=ss;it.h*=ss}if(it.type==="text")it.size*=ss})}
+    items.forEach(it=>{if(it.type==="slot")return;it.x*=sx;it.y*=sy;if(it.type==="photo")it.s*=ss;if(it.type==="frame"){it.w*=ss;it.h*=ss}if(it.type==="text")it.size*=ss})}
+  items=items.filter(it=>{if(it.type!=="slot")return true;if(bgColor||!bgSrc)return false;const pt=fromSrc(it.seed),r=detectSlot(pt.x,pt.y);if(r.err)return false;Object.assign(it,{x:r.x,y:r.y,w:r.w,h:r.h,mask:r.mask,_ck:""});return true});
+  if(sel&&!items.includes(sel))sel=null;
   cv.width=c.width;cv.height=c.height;cv.hidden=false;$("tools").hidden=false;$("empty").hidden=true;$("dl").disabled=false;
   $("dim").textContent=f.print?`${String(+(f.wcm).toFixed(1)).replace(".",",")} × ${String(+(f.hcm).toFixed(1)).replace(".",",")} cm · ${f.w} × ${f.h} px · 300 dpi`:`${f.w} × ${f.h} px (tamanho original da arte)`;
   fit();draw();if(!noCommit)commit();
@@ -309,6 +316,57 @@ $("bgPos").oninput=()=>buildBg(true);$("bgPos").onchange=()=>commit();
 $("fade").onchange=()=>{$("fadeBox").hidden=!$("fade").checked;if(bg)buildBg()};
 $("fadeAmt").oninput=()=>{$("fadeV").textContent=$("fadeAmt").value+"%";if(bg)buildBg(true)};$("fadeAmt").onchange=()=>commit();
 ["fL","fR","fT","fB"].forEach(id=>$(id).onchange=()=>{if(bg)buildBg()});
+
+// ---------- espaço da moldura na arte pronta (processamento convencional de imagem, sem IA) ----------
+// a partir do ponto tocado, cresce a região de cor parecida (o "miolo" vazio da moldura),
+// preenche buracos (ícones/textos de "foto aqui"), e gera uma máscara com borda suave
+function detectSlot(cx,cy){
+  const W=bg.width,H=bg.height,S=Math.min(1,1000/Math.max(W,H)),w=Math.max(1,Math.round(W*S)),h=Math.max(1,Math.round(H*S));
+  const sm=document.createElement("canvas");sm.width=w;sm.height=h;const sx=sm.getContext("2d",{willReadFrequently:true});sx.drawImage(bg.raw,0,0,w,h);
+  const d=sx.getImageData(0,0,w,h).data,X=Math.max(1,Math.min(w-2,Math.round(cx*S))),Y=Math.max(1,Math.min(h-2,Math.round(cy*S)));
+  let r=0,g=0,b=0;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const k=((Y+j)*w+X+i)*4;r+=d[k];g+=d[k+1];b+=d[k+2]}r/=9;g/=9;b/=9;
+  const T=+($("slotTol")?.value||40),M=new Uint8Array(w*h),st=[Y*w+X];M[Y*w+X]=1;let n=0;
+  while(st.length){const q=st.pop();n++;const x=q%w,y=(q-x)/w;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const nq=ny*w+nx;if(M[nq])continue;const k=nq*4;
+      if(Math.abs(d[k]-r)+Math.abs(d[k+1]-g)+Math.abs(d[k+2]-b)<T){M[nq]=1;st.push(nq)}}}
+  if(n>w*h*.5)return{err:"Essa área parece ser o fundo da arte, não o espaço de uma moldura. Toque bem no meio do espaço vazio da moldura."};
+  if(n<w*h*.004)return{err:"Não encontrei um espaço de moldura aqui. Toque bem no meio do espaço vazio."};
+  let x0=w,y0=h,x1=0,y1=0;for(let i=0;i<w*h;i++)if(M[i]){const x=i%w,y=(i-x)/w;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  // o miolo de uma moldura é fechado: não encosta na borda da arte e ocupa boa parte do próprio retângulo
+  if(x0<=1||y0<=1||x1>=w-2||y1>=h-2||n<(x1-x0+1)*(y1-y0+1)*.4)return{err:"Aqui não parece ser o espaço vazio de uma moldura. Toque bem no meio do espaço da foto, dentro da moldura."};
+  // preenche buracos: tudo dentro do retângulo que não for alcançável pela borda vira parte do espaço
+  const bw=x1-x0+1,bh=y1-y0+1,O=new Uint8Array(bw*bh),s2=[];
+  const push=(x,y)=>{const i=y*bw+x;if(!O[i]&&!M[(y+y0)*w+x+x0]){O[i]=1;s2.push(i)}};
+  for(let x=0;x<bw;x++){push(x,0);push(x,bh-1)}for(let y=0;y<bh;y++){push(0,y);push(bw-1,y)}
+  while(s2.length){const i=s2.pop(),x=i%bw,y=(i-x)/bw;if(x>0)push(x-1,y);if(x<bw-1)push(x+1,y);if(y>0)push(x,y-1);if(y<bh-1)push(x,y+1)}
+  const mc=document.createElement("canvas");mc.width=bw+2;mc.height=bh+2;const mx=mc.getContext("2d"),md=mx.createImageData(bw+2,bh+2);
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const inn=M[(y+y0)*w+x+x0]||!O[y*bw+x];if(inn){const k=((y+1)*(bw+2)+x+1)*4;md.data[k+3]=255}}
+  mx.putImageData(md,0,0);
+  // cresce 1 px (entra um pouco embaixo do contorno da moldura) e leva para a resolução cheia com borda suave
+  const g2=document.createElement("canvas");g2.width=mc.width;g2.height=mc.height;const gx=g2.getContext("2d");
+  for(const [dx,dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]])gx.drawImage(mc,dx,dy);
+  const FW=Math.round(mc.width/S),FH=Math.round(mc.height/S),full=document.createElement("canvas");full.width=FW;full.height=FH;const fx=full.getContext("2d");
+  fx.imageSmoothingQuality="high";fx.filter="blur("+Math.max(.6,.8/S)+"px)";fx.drawImage(g2,0,0,FW,FH);
+  return{mask:full,x:(x0-1+mc.width/2)/S,y:(y0-1+mc.height/2)/S,w:FW,h:FH};
+}
+function toSrc(p){const m=bg.map;return{x:(p.x-m.ox)/m.k,y:(p.y-m.oy)/m.k}}
+function fromSrc(p){const m=bg.map;return{x:p.x*m.k+m.ox,y:p.y*m.k+m.oy}}
+function makeSlot(pt){const r=detectSlot(pt.x,pt.y);if(r.err){msg(r.err);return null}
+  const it={id:nextId++,type:"slot",x:r.x,y:r.y,w:r.w,h:r.h,r:0,mask:r.mask,seed:toSrc(pt),photo:null,z:1,px:0,py:0};items.push(it);return it}
+function slotAt(p){for(let i=items.length-1;i>=0;i--){const it=items[i];if(it.type==="slot"&&Math.abs(p.x-it.x)<=it.w/2&&Math.abs(p.y-it.y)<=it.h/2){const mx=it.mask.getContext("2d").getImageData(Math.round(p.x-it.x+it.w/2),Math.round(p.y-it.y+it.h/2),1,1).data[3];if(mx>60)return it}}return null}
+async function fitPhotoAt(pt,file){ensureBg();
+  const photo=newPhoto(toCanvas(await loadFile(file),2400));
+  let it=slotAt(pt)||(()=>{const f=hit(pt);return f&&f.type==="frame"?f:null})();
+  if(!it){if(!bgSrc||bgColor){msg("Coloque primeiro a arte do ChatGPT como fundo.");return}it=makeSlot(pt);if(!it)return}
+  it.photo=photo;it.z=1;it.px=0;it.py=0;select(it);draw();commit();
+  msg(it.type==="slot"?"Foto encaixada na moldura da arte ✔ Arraste para posicionar; use o zoom para ajustar.":"Foto colocada na moldura ✔");
+}
+let pickMode=false,pickPt=null;
+$("slotBtn").onclick=()=>{if(!bgSrc||bgColor){msg("Coloque primeiro a arte do ChatGPT como fundo.");return}pickMode=true;msg("Toque no meio do espaço vazio da moldura, na arte.");$("slotBtn").textContent="👆 Toque no espaço da moldura…"};
+cv.addEventListener("click",e=>{if(!pickMode)return;pickMode=false;$("slotBtn").textContent="📍 Encaixar foto na moldura da arte";pickPt=toCv(e);$("fSlot").click()});
+$("fSlot").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f&&pickPt)fitPhotoAt(pickPt,f)};
+cv.addEventListener("dragover",e=>{e.preventDefault();e.dataTransfer.dropEffect="copy"});
+cv.addEventListener("drop",e=>{e.preventDefault();const f=[...(e.dataTransfer.files||[])].find(f=>f.type.startsWith("image/"));if(f)fitPhotoAt(toCv(e),f)});
 
 // ---------- elementos ----------
 function addFrame(cx,cy,wcm,hcm){ensureBg();const it={id:nextId++,type:"frame",x:cx??bg.width/2,y:cy??bg.height/2,w:(wcm||7.5)*PXCM,h:(hcm||7.5)*PXCM,r:0,shape:"rd",bCol:"#c79c5e",bW:0,photo:null,z:1,px:0,py:0};
@@ -328,9 +386,9 @@ $("tpl").onchange=()=>{const v=$("tpl").value;$("tpl").value="";if(!v)return;ens
   draw();commit()};
 
 // moldura: foto
-$("fFr").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f||!sel||sel.type!=="frame")return;
+$("fFr").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f||!sel||(sel.type!=="frame"&&sel.type!=="slot"))return;
   sel.photo=newPhoto(toCanvas(await loadFile(f),2400));sel.z=1;sel.px=0;sel.py=0;syncSel();layers();draw();commit()};
-$("frRm").onclick=()=>{if(sel&&sel.type==="frame"){sel.photo=null;syncSel();layers();draw();commit()}};
+$("frRm").onclick=()=>{if(sel&&(sel.type==="frame"||sel.type==="slot")){sel.photo=null;syncSel();layers();draw();commit()}};
 $("frZ").oninput=e=>{if(sel&&sel.photo){sel.z=e.target.value/100;$("frZV").textContent=e.target.value+"%";draw()}};$("frZ").onchange=()=>commit();
 
 // ---------- desenho ----------
@@ -341,8 +399,14 @@ function shapePath(x,it){const w=it.w,h=it.h;x.beginPath();
 function frameCover(it){const c=photoCanvas(it.photo),k=Math.max(it.w/c.width,it.h/c.height)*it.z;return{c,w:c.width*k,h:c.height*k}}
 const lines=it=>String(it.text).split("\n");
 function textBox(x,it){x.save();x.font=`${it.size}px "${it.font}"`;const L=lines(it);let w=0;L.forEach(l=>w=Math.max(w,x.measureText(l).width));x.restore();return{w:Math.max(w,it.size*.6),h:L.length*it.size*1.18}}
-function dims(it){if(it.type==="photo"){const c=photoCanvas(it.img);return{w:c.width*it.s,h:c.height*it.s}}if(it.type==="frame")return{w:it.w,h:it.h};return textBox(ctx,it)}
+function dims(it){if(it.type==="photo"){const c=photoCanvas(it.img);return{w:c.width*it.s,h:c.height*it.s}}if(it.type==="frame"||it.type==="slot")return{w:it.w,h:it.h};return textBox(ctx,it)}
+function slotCanvas(it){const p=it.photo,k=[p._id||pid(p),p.adj.b,p.adj.c,p.adj.s,it.z,it.px,it.py,it.w,it.h,it.mask.width].join("|");if(it._ck===k&&it._cc)return it._cc;
+  const c=document.createElement("canvas");c.width=it.w;c.height=it.h;const x=c.getContext("2d"),f=frameCover(it),ox=it.px*Math.max(0,(f.w-it.w)/2),oy=it.py*Math.max(0,(f.h-it.h)/2);
+  x.imageSmoothingQuality="high";x.drawImage(f.c,(it.w-f.w)/2+ox,(it.h-f.h)/2+oy,f.w,f.h);x.globalCompositeOperation="destination-in";x.drawImage(it.mask,0,0);it._ck=k;it._cc=c;return c}
 function drawItem(x,it,screen){
+  if(it.type==="slot"){if(it.photo)x.drawImage(slotCanvas(it),it.x-it.w/2,it.y-it.h/2);
+    else if(screen){x.save();x.globalAlpha=.35;const t=document.createElement("canvas");t.width=it.w;t.height=it.h;const tx=t.getContext("2d");tx.fillStyle="#8e1f30";tx.fillRect(0,0,it.w,it.h);tx.globalCompositeOperation="destination-in";tx.drawImage(it.mask,0,0);x.drawImage(t,it.x-it.w/2,it.y-it.h/2);x.restore()}
+    return}
   x.save();x.translate(it.x,it.y);x.rotate(it.r);
   if(it.type==="photo"){const c=photoCanvas(it.img),w=c.width*it.s,h=c.height*it.s;x.scale(it.flip,1);
     if(it.shadow){x.shadowColor="rgba(0,0,0,.28)";x.shadowBlur=Math.max(w,h)*.04;x.shadowOffsetY=Math.max(w,h)*.015}
@@ -366,25 +430,26 @@ function draw(){
 if(document.fonts)document.fonts.ready.then(()=>draw());
 
 // ---------- camadas / seleção ----------
-function thumb(it){if(it.type==="photo")return photoCanvas(it.img).toDataURL("image/png");if(it.type==="frame"&&it.photo){const c=photoCanvas(it.photo),t=document.createElement("canvas");t.width=100;t.height=100;const k=Math.max(100/c.width,100/c.height);t.getContext("2d").drawImage(c,(100-c.width*k)/2,(100-c.height*k)/2,c.width*k,c.height*k);return t.toDataURL("image/jpeg",.7)}return null}
+function thumb(it){if(it.type==="photo")return photoCanvas(it.img).toDataURL("image/png");if((it.type==="frame"||it.type==="slot")&&it.photo){const c=photoCanvas(it.photo),t=document.createElement("canvas");t.width=100;t.height=100;const k=Math.max(100/c.width,100/c.height);t.getContext("2d").drawImage(c,(100-c.width*k)/2,(100-c.height*k)/2,c.width*k,c.height*k);return t.toDataURL("image/jpeg",.7)}return null}
 function layers(){const L=$("layers");L.innerHTML="";
   [...items].reverse().forEach(it=>{const b=document.createElement("button");b.type="button";b.setAttribute("aria-pressed",it===sel);const t=thumb(it);
-    if(t){const i=document.createElement("img");i.src=t;i.alt="";b.appendChild(i)}else b.textContent=it.type==="frame"?"▢ moldura":"T "+String(it.text).split("\n")[0].slice(0,8);
+    if(t){const i=document.createElement("img");i.src=t;i.alt="";b.appendChild(i)}else b.textContent=it.type==="frame"?"▢ moldura":it.type==="slot"?"📍 espaço":"T "+String(it.text).split("\n")[0].slice(0,8);
     if(it.img&&it.img.busy){const i=document.createElement("i");i.textContent="recortando…";b.appendChild(i)}
     b.onclick=()=>{select(it);draw()};L.appendChild(b)})}
 function select(it){sel=it;$("selBox").hidden=!it;syncSel();layers()}
-function curPhoto(){return sel?(sel.type==="photo"?sel.img:sel.type==="frame"?sel.photo:null):null}
+function curPhoto(){return sel?(sel.type==="photo"?sel.img:(sel.type==="frame"||sel.type==="slot")?sel.photo:null):null}
 function photoBase(it){const c=photoCanvas(it.img);return Math.min(bg.height*.8/c.height,bg.width*.4/c.width)}
 function syncSel(){if(!sel)return;const t=sel.type,p=curPhoto();
-  $("selTitle").textContent=t==="photo"?"Foto original":t==="frame"?"Moldura":"Frase";
-  $("pPhoto").hidden=t!=="photo";$("pFrame").hidden=t!=="frame";$("pText").hidden=t!=="text";$("pAdj").hidden=!p;$("pSize").hidden=t!=="photo";
+  $("selTitle").textContent=t==="photo"?"Foto original":t==="frame"?"Moldura":t==="slot"?"Moldura da arte":"Frase";
+  $("pPhoto").hidden=t!=="photo";$("pFrame").hidden=t!=="frame"&&t!=="slot";$("frOnly").hidden=t!=="frame";$("frPanL").hidden=t!=="frame";$("slotHint").hidden=t!=="slot";$("pText").hidden=t!=="text";$("pAdj").hidden=!p;$("pSize").hidden=t!=="photo";
   if(t==="photo"){$("cutBtn").textContent=p.busy?"Recortando…":p.cut?(p.useCut?"Usar com fundo":"Usar sem fundo"):"Remover fundo";$("cutBtn").disabled=p.busy;$("shadow").checked=sel.shadow;
     $("rSize").value=Math.round(sel.s/photoBase(sel)*100);const d=dims(sel);$("rSizeV").textContent=fmtCm(d.w)+" × "+fmtCm(d.h)+" cm"}
+  if(t==="slot"){$("frPhBox").hidden=!sel.photo;$("frRm").disabled=!sel.photo;$("frPhLbl").textContent=sel.photo?"↺ Trocar foto":"＋ Foto na moldura";$("frZ").value=Math.round(sel.z*100);$("frZV").textContent=Math.round(sel.z*100)+"%"}
   if(t==="frame"){$("fwI").value=(sel.w/PXCM).toFixed(1);$("fhI").value=(sel.h/PXCM).toFixed(1);$("shape").value=sel.shape;$("bCol").value=sel.bCol;$("bW").value=String(sel.bW);
     $("frPhBox").hidden=!sel.photo;$("frRm").disabled=!sel.photo;$("frPhLbl").textContent=sel.photo?"↺ Trocar foto":"＋ Foto na moldura";$("frZ").value=Math.round(sel.z*100);$("frZV").textContent=Math.round(sel.z*100)+"%"}
   if(t==="text"){$("tTx").value=sel.text;$("tFont").value=sel.font;$("tCol").value=sel.color;$("tSz").value=Math.max(10,Math.min(300,Math.round(sel.size/bg.height*1000)));$("tSzV").textContent=fmtCm(sel.size*.7)+" cm"}
   if(p){$("aB").value=p.adj.b;$("aC").value=p.adj.c;$("aS").value=p.adj.s;$("aBV").textContent=p.adj.b+"%";$("aCV").textContent=p.adj.c+"%";$("aSV").textContent=p.adj.s+"%"}
-  $("rRot").value=Math.round(sel.r*180/Math.PI);$("rRotV").textContent=$("rRot").value+"°"}
+  $("rRot").disabled=t==="slot";$("dup").disabled=t==="slot";$("center").disabled=t==="slot";$("front").disabled=$("back").disabled=false;$("rRot").value=Math.round(sel.r*180/Math.PI);$("rRotV").textContent=$("rRot").value+"°"}
 const live=(id,fn)=>{$(id).oninput=e=>{if(!sel)return;fn(e.target);draw();syncSel()};$(id).onchange=()=>{commit();layers()}};
 live("rSize",t=>{sel.s=photoBase(sel)*t.value/100});
 live("rRot",t=>sel.r=t.value*Math.PI/180);
@@ -405,8 +470,8 @@ $("cutBtn").onclick=()=>{const p=sel.img,it=sel;if(p.cut){const h=photoCanvas(p)
 $("aReset").onclick=()=>{const p=curPhoto();if(!p)return;p.adj={b:100,c:100,s:100};if(sel.type==="photo"&&p.useCut){const h=photoCanvas(p).height*sel.s;p.useCut=false;sel.s=h/p.src.height}syncSel();layers();draw();commit();msg("Foto original restaurada ✔")};
 $("front").onclick=()=>{items=items.filter(i=>i!==sel);items.push(sel);layers();draw();commit()};
 $("back").onclick=()=>{items=items.filter(i=>i!==sel);items.unshift(sel);layers();draw();commit()};
-$("dup").onclick=()=>{const n={...sel,id:nextId++,x:sel.x+bg.width*.03,y:sel.y+bg.height*.03};items.push(n);select(n);draw();commit()};
-$("center").onclick=()=>{sel.x=bg.width/2;draw();commit()};
+$("dup").onclick=()=>{if(sel.type==="slot")return;const n={...sel,id:nextId++,x:sel.x+bg.width*.03,y:sel.y+bg.height*.03};items.push(n);select(n);draw();commit()};
+$("center").onclick=()=>{if(sel.type==="slot")return;sel.x=bg.width/2;draw();commit()};
 $("del").onclick=()=>{items=items.filter(i=>i!==sel);select(items[items.length-1]||null);draw();commit()};
 $("gBtn").onclick=()=>{const on=$("gBtn").getAttribute("aria-pressed")!=="true";$("gBtn").setAttribute("aria-pressed",on);$("gBtn").textContent=on?"Guias":"Guias (ocultas)";draw()};
 const cmpOn=e=>{e.preventDefault();comparing=true;draw()},cmpOff=()=>{if(comparing){comparing=false;draw()}};
@@ -418,17 +483,19 @@ function toCv(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*
 function hit(p){for(let i=items.length-1;i>=0;i--){const it=items[i],d=dims(it),dx=p.x-it.x,dy=p.y-it.y,co=Math.cos(-it.r),si=Math.sin(-it.r),lx=dx*co-dy*si,ly=dx*si+dy*co;if(Math.abs(lx)<=d.w/2&&Math.abs(ly)<=d.h/2)return it}return null}
 cv.addEventListener("pointerdown",e=>{if(comparing)return;const p=toCv(e);ptrs.set(e.pointerId,p);cv.setPointerCapture(e.pointerId);
   if(ptrs.size===1){const it=hit(p);if(it){if(it!==sel)select(it);
-      if(it.type==="frame"&&it.photo&&$("frPan").checked){const f=frameCover(it);drag={pan:true,it,sx:p.x,sy:p.y,px:it.px,py:it.py,rx:Math.max(1,(f.w-it.w)/2),ry:Math.max(1,(f.h-it.h)/2)}}
+      if(it.type==="slot"){if(it.photo){const f=frameCover(it);drag={pan:true,it,sx:p.x,sy:p.y,px:it.px,py:it.py,rx:Math.max(1,(f.w-it.w)/2),ry:Math.max(1,(f.h-it.h)/2)}}else drag=null}
+      else if(it.type==="frame"&&it.photo&&$("frPan").checked){const f=frameCover(it);drag={pan:true,it,sx:p.x,sy:p.y,px:it.px,py:it.py,rx:Math.max(1,(f.w-it.w)/2),ry:Math.max(1,(f.h-it.h)/2)}}
       else drag={it,ox:p.x-it.x,oy:p.y-it.y}}else drag=null;draw()}
-  else if(ptrs.size===2&&sel){const [a,b]=[...ptrs.values()];drag={pinch:true,it:sel,d0:Math.hypot(b.x-a.x,b.y-a.y),a0:Math.atan2(b.y-a.y,b.x-a.x),s0:sel.s,w0:sel.w,h0:sel.h,z0:sel.size,r0:sel.r}}});
+  else if(ptrs.size===2&&sel){const [a,b]=[...ptrs.values()];drag={pinch:true,it:sel,d0:Math.hypot(b.x-a.x,b.y-a.y),a0:Math.atan2(b.y-a.y,b.x-a.x),s0:sel.s,w0:sel.w,h0:sel.h,z0:sel.size,r0:sel.r,zz:sel.z}}});
 cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;const p=toCv(e);ptrs.set(e.pointerId,p);if(!drag)return;
   if(drag.pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()],k=Math.hypot(b.x-a.x,b.y-a.y)/drag.d0,it=drag.it;
+    if(it.type==="slot"){it.z=Math.max(1,Math.min(4,drag.zz*k));draw();return}
     if(it.type==="photo")it.s=drag.s0*k;else if(it.type==="frame"){it.w=drag.w0*k;it.h=drag.h0*k}else it.size=drag.z0*k;it.r=drag.r0+Math.atan2(b.y-a.y,b.x-a.x)-drag.a0;draw()}
   else if(drag.pan){const it=drag.it;it.px=Math.max(-1,Math.min(1,drag.px+(p.x-drag.sx)/drag.rx));it.py=Math.max(-1,Math.min(1,drag.py+(p.y-drag.sy)/drag.ry));draw()}
   else if(!drag.pinch){drag.it.x=p.x-drag.ox;drag.it.y=p.y-drag.oy;draw()}});
 function up(e){ptrs.delete(e.pointerId);if(drag&&(!ptrs.size||drag.pinch)){drag=null;syncSel();commit()}}
 cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
-cv.addEventListener("wheel",e=>{if(!sel)return;e.preventDefault();const k=e.deltaY<0?1.05:1/1.05;if(sel.type==="photo")sel.s*=k;else if(sel.type==="frame"){if(sel.photo&&$("frPan").checked)sel.z=Math.max(1,Math.min(4,sel.z*k));else{sel.w*=k;sel.h*=k}}else sel.size*=k;syncSel();draw();clearTimeout(cv._t);cv._t=setTimeout(commit,400)},{passive:false});
+cv.addEventListener("wheel",e=>{if(!sel)return;e.preventDefault();const k=e.deltaY<0?1.05:1/1.05;if(sel.type==="photo")sel.s*=k;else if(sel.type==="slot"){sel.z=Math.max(1,Math.min(4,sel.z*k))}else if(sel.type==="frame"){if(sel.photo&&$("frPan").checked)sel.z=Math.max(1,Math.min(4,sel.z*k));else{sel.w*=k;sel.h*=k}}else sel.size*=k;syncSel();draw();clearTimeout(cv._t);cv._t=setTimeout(commit,400)},{passive:false});
 
 // ---------- conferência e exportação ----------
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -439,7 +506,7 @@ async function withDpi(blob,dpi){const a=new Uint8Array(await blob.arrayBuffer()
 async function finalBlob(){const c=document.createElement("canvas");c.width=bg.width;c.height=bg.height;const x=c.getContext("2d");x.drawImage(bg,0,0);items.forEach(it=>drawItem(x,it,false));
   const b=await new Promise(r=>c.toBlob(r,"image/png"));return bg.print?withDpi(b,300):b}
 function bbox(it){const d=dims(it),co=Math.abs(Math.cos(it.r)),si=Math.abs(Math.sin(it.r)),w=d.w*co+d.h*si,h=d.w*si+d.h*co;return{x0:it.x-w/2,x1:it.x+w/2,y0:it.y-h/2,y1:it.y+h/2}}
-const label=it=>it.type==="photo"?"uma foto":it.type==="frame"?"uma moldura":`a frase “${String(it.text).split("\n")[0].slice(0,18)}”`;
+const label=it=>it.type==="photo"?"uma foto":it.type==="frame"?"uma moldura":it.type==="slot"?"a foto na moldura da arte":`a frase “${String(it.text).split("\n")[0].slice(0,18)}”`;
 async function checks(){const L=[],m=PXMM*5,ok=t=>L.push(["✔",t]),warn=t=>L.push(["⚠",t]);
   if(bg.print)ok(`Dimensão: ${$("dim").textContent}.`);else warn(`Sem medida de impressão: sai no tamanho original (${bg.width} × ${bg.height} px).`);
   ok("Proporções preservadas: nada foi esticado nem achatado.");
@@ -448,7 +515,7 @@ async function checks(){const L=[],m=PXMM*5,ok=t=>L.push(["✔",t]),warn=t=>L.pu
     if(bad){L.push(["✖",`${bad} foto(s) com o original alterado. Exportação bloqueada.`]);L.blocked=true}
     else ok(`${ph.length} foto(s) original(is) verificada(s): pixels idênticos ao arquivo recebido (assinatura conferida). Inseridas por camadas, sem geração de IA.`)}
   const adj=ph.map(i=>i.img||i.photo).filter(p=>p.adj.b!==100||p.adj.c!==100||p.adj.s!==100);if(adj.length)ok(`${adj.length} foto(s) com ajuste leve de luz/cor (original guardado).`);
-  const empty=items.filter(i=>i.type==="frame"&&!i.photo);if(empty.length)warn(`${empty.length} moldura(s) sem foto: o interior sai vazio, mostrando o fundo.`);
+  const empty=items.filter(i=>(i.type==="frame"||i.type==="slot")&&!i.photo);if(empty.length)warn(`${empty.length} moldura(s) sem foto: o interior sai vazio, mostrando o fundo.`);
   const cut=items.filter(i=>{const b=bbox(i);return b.x0<0||b.y0<0||b.x1>bg.width||b.y1>bg.height});cut.forEach(i=>warn(`Elemento cortado na borda: ${label(i)}.`));
   items.filter(i=>!cut.includes(i)).filter(i=>{const b=bbox(i);return b.x0<m||b.y0<m||b.x1>bg.width-m||b.y1>bg.height-m}).forEach(i=>warn(`Fora da margem de segurança (5 mm): ${label(i)}.`));
   if(!items.some(i=>i.type==="text"))L.push(["·","Nenhuma frase na arte. Confira se era isso mesmo."]);else ok("Revise a grafia das frases antes de imprimir.");
@@ -461,6 +528,7 @@ $("chkGo").onclick=async()=>{const b=await finalBlob(),a=$("dlA");a.href=URL.cre
 try{if(navigator.canShare&&navigator.canShare({files:[new File([new Blob(["x"])],"t.png",{type:"image/png"})]}))$("chkShare").hidden=false}catch(e){}
 $("chkShare").onclick=async()=>{const b=await finalBlob();try{await navigator.share({files:[new File([b],"arte-caneca-lety.png",{type:"image/png"})]})}catch(e){}};
 undoBtns();
+if(location.hostname==="localhost")window.__m={get items(){return items}};
 </script>
 </body>
 </html>
