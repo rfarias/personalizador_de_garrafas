@@ -135,6 +135,11 @@ input[type=range]{width:100%;accent-color:var(--acc)}
           <button class="btn sm" id="addText" type="button">T Frase</button>
         </div>
         <input id="fPh" type="file" accept="image/*" multiple hidden>
+        <button class="btn mt" id="prepBtn" type="button">🪟 Preparar molduras da arte (miolo transparente)</button>
+        <div id="prepBox" hidden class="prot" style="margin-top:8px;flex-direction:column;gap:8px">
+          <span id="prepTx"></span>
+          <div class="g2" style="width:100%"><button class="btn sm" id="prepDone" type="button">✔ Concluir</button><button class="btn sm" id="prepDl" type="button">⬇ Baixar só o fundo</button></div>
+        </div>
         <button class="btn mt" id="slotBtn" type="button">📍 Encaixar foto na moldura da arte</button>
         <input id="fSlot" type="file" accept="image/*" hidden>
         <p class="hint">No computador, você também pode arrastar a foto direto para dentro da moldura da arte.</p>
@@ -320,11 +325,11 @@ $("fadeAmt").oninput=()=>{$("fadeV").textContent=$("fadeAmt").value+"%";if(bg)bu
 // ---------- espaço da moldura na arte pronta (processamento convencional de imagem, sem IA) ----------
 // a partir do ponto tocado, cresce a região de cor parecida (o "miolo" vazio da moldura),
 // preenche buracos (ícones/textos de "foto aqui"), e gera uma máscara com borda suave
-function detectSlot(cx,cy){
+function detectSlot(cx,cy,col){
   const W=bg.width,H=bg.height,S=Math.min(1,1000/Math.max(W,H)),w=Math.max(1,Math.round(W*S)),h=Math.max(1,Math.round(H*S));
   const sm=document.createElement("canvas");sm.width=w;sm.height=h;const sx=sm.getContext("2d",{willReadFrequently:true});sx.drawImage(bg.raw,0,0,w,h);
   const d=sx.getImageData(0,0,w,h).data,X=Math.max(1,Math.min(w-2,Math.round(cx*S))),Y=Math.max(1,Math.min(h-2,Math.round(cy*S)));
-  let r=0,g=0,b=0;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const k=((Y+j)*w+X+i)*4;r+=d[k];g+=d[k+1];b+=d[k+2]}r/=9;g/=9;b/=9;
+  let r=0,g=0,b=0;if(col){[r,g,b]=col}else{for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const k=((Y+j)*w+X+i)*4;r+=d[k];g+=d[k+1];b+=d[k+2]}r/=9;g/=9;b/=9}
   const T=+($("slotTol")?.value||40),M=new Uint8Array(w*h),st=[Y*w+X];M[Y*w+X]=1;let n=0;
   while(st.length){const q=st.pop();n++;const x=q%w,y=(q-x)/w;
     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const nq=ny*w+nx;if(M[nq])continue;const k=nq*4;
@@ -340,17 +345,52 @@ function detectSlot(cx,cy){
   for(let x=0;x<bw;x++){push(x,0);push(x,bh-1)}for(let y=0;y<bh;y++){push(0,y);push(bw-1,y)}
   while(s2.length){const i=s2.pop(),x=i%bw,y=(i-x)/bw;if(x>0)push(x-1,y);if(x<bw-1)push(x+1,y);if(y>0)push(x,y-1);if(y<bh-1)push(x,y+1)}
   const mc=document.createElement("canvas");mc.width=bw+2;mc.height=bh+2;const mx=mc.getContext("2d"),md=mx.createImageData(bw+2,bh+2);
-  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const inn=M[(y+y0)*w+x+x0]||!O[y*bw+x];if(inn){const k=((y+1)*(bw+2)+x+1)*4;md.data[k+3]=255}}
+  let filled=0;for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const inn=M[(y+y0)*w+x+x0]||!O[y*bw+x];if(inn){filled++;const k=((y+1)*(bw+2)+x+1)*4;md.data[k+3]=255}}
   mx.putImageData(md,0,0);
   // cresce 1 px (entra um pouco embaixo do contorno da moldura) e leva para a resolução cheia com borda suave
   const g2=document.createElement("canvas");g2.width=mc.width;g2.height=mc.height;const gx=g2.getContext("2d");
   for(const [dx,dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]])gx.drawImage(mc,dx,dy);
   const FW=Math.round(mc.width/S),FH=Math.round(mc.height/S),full=document.createElement("canvas");full.width=FW;full.height=FH;const fx=full.getContext("2d");
   fx.imageSmoothingQuality="high";fx.filter="blur("+Math.max(.6,.8/S)+"px)";fx.drawImage(g2,0,0,FW,FH);
-  return{mask:full,x:(x0-1+mc.width/2)/S,y:(y0-1+mc.height/2)/S,w:FW,h:FH};
+  return{mask:full,x:(x0-1+mc.width/2)/S,y:(y0-1+mc.height/2)/S,w:FW,h:FH,solid:n/filled,area:filled/(w*h)};
 }
 function toSrc(p){const m=bg.map;return{x:(p.x-m.ox)/m.k,y:(p.y-m.oy)/m.k}}
 function fromSrc(p){const m=bg.map;return{x:p.x*m.k+m.ox,y:p.y*m.k+m.oy}}
+// procura sozinho todos os miolos de moldura: regiões lisas, fechadas, sem encostar na borda
+function findAllSlots(){
+  const W=bg.width,H=bg.height,S=Math.min(1,480/Math.max(W,H)),w=Math.round(W*S),h=Math.round(H*S);
+  const sm=document.createElement("canvas");sm.width=w;sm.height=h;const sx=sm.getContext("2d",{willReadFrequently:true});sx.drawImage(bg.raw,0,0,w,h);
+  const d=sx.getImageData(0,0,w,h).data,L=new Int32Array(w*h).fill(-1),T=40,seeds=[];let lab=0;
+  for(let i0=0;i0<w*h;i0++){if(L[i0]>=0)continue;const k0=i0*4,r=d[k0],g=d[k0+1],b=d[k0+2],st=[i0],px=[];L[i0]=lab;let x0=w,y0=h,x1=0,y1=0,edge=false;
+    while(st.length){const q=st.pop();px.push(q);const x=q%w,y=(q-x)/w;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(x===0||y===0||x===w-1||y===h-1)edge=true;
+      if(x>0)tryP(q-1);if(x<w-1)tryP(q+1);if(y>0)tryP(q-w);if(y<h-1)tryP(q+w)}
+    function tryP(nq){if(L[nq]>=0)return;const k=nq*4;if(Math.abs(d[k]-r)+Math.abs(d[k+1]-g)+Math.abs(d[k+2]-b)<T){L[nq]=lab;st.push(nq)}}
+    const n=px.length,bwid=x1-x0+1,bhei=y1-y0+1,ar=bwid/bhei;
+    if(!edge&&n>w*h*.012&&n<w*h*.45&&n>bwid*bhei*.5&&ar>.2&&ar<5){
+      const cx=(x0+x1)/2,cy=(y0+y1)/2;let best=px[0],bd=1e9,mr=0,mg=0,mb=0;for(const q of px){const x=q%w,y=(q-x)/w,dd=(x-cx)**2+(y-cy)**2;if(dd<bd){bd=dd;best=q}mr+=d[q*4];mg+=d[q*4+1];mb+=d[q*4+2]}
+      mr/=n;mg/=n;mb/=n;let vv=0;for(const q of px){const k=q*4;vv+=Math.abs(d[k]-mr)+Math.abs(d[k+1]-mg)+Math.abs(d[k+2]-mb)}vv/=n;
+      // contraste na borda: anel de pixels logo fora da região, 2 px para fora
+      let cs=0,cn=0;for(const q of px){const x=q%w,y=(q-x)/w;for(const [dx,dy] of [[2,0],[-2,0],[0,2],[0,-2]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const nq=ny*w+nx;if(L[nq]===lab)continue;const k=nq*4;cs+=Math.abs(d[k]-mr)+Math.abs(d[k+1]-mg)+Math.abs(d[k+2]-mb);cn++}}
+      const stat={var:vv,edge:cn?cs/cn:0,fill:n/(bwid*bhei)};
+      seeds.push({x:(best%w+.5)/S,y:(Math.floor(best/w)+.5)/S,col:[mr,mg,mb],stat})}
+    lab++}
+  return seeds;
+}
+let prepMode=false;
+function prepCount(){return items.filter(i=>i.type==="slot").length}
+function prepText(){const n=prepCount();$("prepTx").textContent=(n?`${n} miolo(s) marcado(s) como transparente(s).`:"Nenhum miolo marcado.")+" Toque numa área marcada para tirar, ou no meio de um miolo não marcado para incluir."}
+$("prepBtn").onclick=()=>{if(!bgSrc||bgColor){msg("Coloque primeiro a arte do ChatGPT como fundo.");return}
+  const seeds=findAllSlots();let added=0;
+  for(const pt of seeds){if(slotAt(pt))continue;if(pt.stat.var>10||pt.stat.edge<60)continue; // miolo liso e contorno bem marcado
+    const r=detectSlot(pt.x,pt.y,pt.col);if(r.err||r.solid<.8)continue;
+    items.push({id:nextId++,type:"slot",x:r.x,y:r.y,w:r.w,h:r.h,r:0,mask:r.mask,seed:toSrc(pt),photo:null,z:1,px:0,py:0});added++}
+  prepMode=true;$("prepBox").hidden=false;sel=null;$("selBox").hidden=true;prepText();layers();draw();commit();
+  msg(added?`Encontrei ${added} moldura(s). Confira as áreas marcadas.`:"Não encontrei molduras sozinho. Toque no meio de cada miolo para marcar.")};
+$("prepDone").onclick=()=>{prepMode=false;$("prepBox").hidden=true;msg(prepCount()?"Molduras prontas ✔ Agora arraste ou encaixe as fotos nelas.":"")};
+$("prepDl").onclick=async()=>{const c=document.createElement("canvas");c.width=bg.width;c.height=bg.height;const x=c.getContext("2d");x.drawImage(bg,0,0);holes(x);
+  const b=await new Promise(r=>c.toBlob(r,"image/png")),a=$("dlA");a.href=URL.createObjectURL(bg.print?await withDpi(b,300):b);a.download="fundo-molduras-transparentes.png";a.click()};
+// abre os miolos sem foto (transparência real no arquivo)
+function holes(x){x.save();x.globalCompositeOperation="destination-out";items.forEach(it=>{if(it.type==="slot"&&!it.photo)x.drawImage(it.mask,it.x-it.w/2,it.y-it.h/2)});x.restore()}
 function makeSlot(pt){const r=detectSlot(pt.x,pt.y);if(r.err){msg(r.err);return null}
   const it={id:nextId++,type:"slot",x:r.x,y:r.y,w:r.w,h:r.h,r:0,mask:r.mask,seed:toSrc(pt),photo:null,z:1,px:0,py:0};items.push(it);return it}
 function slotAt(p){for(let i=items.length-1;i>=0;i--){const it=items[i];if(it.type==="slot"&&Math.abs(p.x-it.x)<=it.w/2&&Math.abs(p.y-it.y)<=it.h/2){const mx=it.mask.getContext("2d").getImageData(Math.round(p.x-it.x+it.w/2),Math.round(p.y-it.y+it.h/2),1,1).data[3];if(mx>60)return it}}return null}
@@ -363,7 +403,9 @@ async function fitPhotoAt(pt,file){ensureBg();
 }
 let pickMode=false,pickPt=null;
 $("slotBtn").onclick=()=>{if(!bgSrc||bgColor){msg("Coloque primeiro a arte do ChatGPT como fundo.");return}pickMode=true;msg("Toque no meio do espaço vazio da moldura, na arte.");$("slotBtn").textContent="👆 Toque no espaço da moldura…"};
-cv.addEventListener("click",e=>{if(!pickMode)return;pickMode=false;$("slotBtn").textContent="📍 Encaixar foto na moldura da arte";pickPt=toCv(e);$("fSlot").click()});
+cv.addEventListener("click",e=>{
+  if(prepMode){const pt=toCv(e),s0=slotAt(pt);if(s0&&!s0.photo){items=items.filter(i=>i!==s0)}else if(!s0){const it=makeSlot(pt);if(it)msg("Miolo incluído ✔")}sel=null;$("selBox").hidden=true;prepText();layers();draw();commit();return}
+  if(!pickMode)return;pickMode=false;$("slotBtn").textContent="📍 Encaixar foto na moldura da arte";pickPt=toCv(e);$("fSlot").click()});
 $("fSlot").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f&&pickPt)fitPhotoAt(pickPt,f)};
 cv.addEventListener("dragover",e=>{e.preventDefault();e.dataTransfer.dropEffect="copy"});
 cv.addEventListener("drop",e=>{e.preventDefault();const f=[...(e.dataTransfer.files||[])].find(f=>f.type.startsWith("image/"));if(f)fitPhotoAt(toCv(e),f)});
@@ -405,7 +447,9 @@ function slotCanvas(it){const p=it.photo,k=[p._id||pid(p),p.adj.b,p.adj.c,p.adj.
   x.imageSmoothingQuality="high";x.drawImage(f.c,(it.w-f.w)/2+ox,(it.h-f.h)/2+oy,f.w,f.h);x.globalCompositeOperation="destination-in";x.drawImage(it.mask,0,0);it._ck=k;it._cc=c;return c}
 function drawItem(x,it,screen){
   if(it.type==="slot"){if(it.photo)x.drawImage(slotCanvas(it),it.x-it.w/2,it.y-it.h/2);
-    else if(screen){x.save();x.globalAlpha=.35;const t=document.createElement("canvas");t.width=it.w;t.height=it.h;const tx=t.getContext("2d");tx.fillStyle="#8e1f30";tx.fillRect(0,0,it.w,it.h);tx.globalCompositeOperation="destination-in";tx.drawImage(it.mask,0,0);x.drawImage(t,it.x-it.w/2,it.y-it.h/2);x.restore()}
+    else if(screen){const t=document.createElement("canvas");t.width=it.w;t.height=it.h;const tx=t.getContext("2d"),q=Math.max(12,Math.round(bg.width/120));
+      for(let yy=0;yy<it.h;yy+=q)for(let xx=0;xx<it.w;xx+=q){tx.fillStyle=((xx/q+yy/q)&1)?"#ffffff":"#e3dbd5";tx.fillRect(xx,yy,q,q)}
+      tx.fillStyle="rgba(142,31,48,.18)";tx.fillRect(0,0,it.w,it.h);tx.globalCompositeOperation="destination-in";tx.drawImage(it.mask,0,0);x.drawImage(t,it.x-it.w/2,it.y-it.h/2)}
     return}
   x.save();x.translate(it.x,it.y);x.rotate(it.r);
   if(it.type==="photo"){const c=photoCanvas(it.img),w=c.width*it.s,h=c.height*it.s;x.scale(it.flip,1);
@@ -481,7 +525,7 @@ $("cmp").addEventListener("pointerdown",cmpOn);["pointerup","pointerleave","poin
 const ptrs=new Map();let drag=null;
 function toCv(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}}
 function hit(p){for(let i=items.length-1;i>=0;i--){const it=items[i],d=dims(it),dx=p.x-it.x,dy=p.y-it.y,co=Math.cos(-it.r),si=Math.sin(-it.r),lx=dx*co-dy*si,ly=dx*si+dy*co;if(Math.abs(lx)<=d.w/2&&Math.abs(ly)<=d.h/2)return it}return null}
-cv.addEventListener("pointerdown",e=>{if(comparing)return;const p=toCv(e);ptrs.set(e.pointerId,p);cv.setPointerCapture(e.pointerId);
+cv.addEventListener("pointerdown",e=>{if(comparing||prepMode)return;const p=toCv(e);ptrs.set(e.pointerId,p);cv.setPointerCapture(e.pointerId);
   if(ptrs.size===1){const it=hit(p);if(it){if(it!==sel)select(it);
       if(it.type==="slot"){if(it.photo){const f=frameCover(it);drag={pan:true,it,sx:p.x,sy:p.y,px:it.px,py:it.py,rx:Math.max(1,(f.w-it.w)/2),ry:Math.max(1,(f.h-it.h)/2)}}else drag=null}
       else if(it.type==="frame"&&it.photo&&$("frPan").checked){const f=frameCover(it);drag={pan:true,it,sx:p.x,sy:p.y,px:it.px,py:it.py,rx:Math.max(1,(f.w-it.w)/2),ry:Math.max(1,(f.h-it.h)/2)}}
@@ -503,7 +547,7 @@ function crc32(b){let c=0xffffffff;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255
 async function withDpi(blob,dpi){const a=new Uint8Array(await blob.arrayBuffer()),ppm=Math.round(dpi/0.0254),ch=new Uint8Array(21),dv=new DataView(ch.buffer);
   dv.setUint32(0,9);ch.set([112,72,89,115],4);dv.setUint32(8,ppm);dv.setUint32(12,ppm);ch[16]=1;dv.setUint32(17,crc32(ch.subarray(4,17)));
   const at=33,out=new Uint8Array(a.length+21);out.set(a.subarray(0,at));out.set(ch,at);out.set(a.subarray(at),at+21);return new Blob([out],{type:"image/png"})}
-async function finalBlob(){const c=document.createElement("canvas");c.width=bg.width;c.height=bg.height;const x=c.getContext("2d");x.drawImage(bg,0,0);items.forEach(it=>drawItem(x,it,false));
+async function finalBlob(){const c=document.createElement("canvas");c.width=bg.width;c.height=bg.height;const x=c.getContext("2d");x.drawImage(bg,0,0);holes(x);items.forEach(it=>drawItem(x,it,false));
   const b=await new Promise(r=>c.toBlob(r,"image/png"));return bg.print?withDpi(b,300):b}
 function bbox(it){const d=dims(it),co=Math.abs(Math.cos(it.r)),si=Math.abs(Math.sin(it.r)),w=d.w*co+d.h*si,h=d.w*si+d.h*co;return{x0:it.x-w/2,x1:it.x+w/2,y0:it.y-h/2,y1:it.y+h/2}}
 const label=it=>it.type==="photo"?"uma foto":it.type==="frame"?"uma moldura":it.type==="slot"?"a foto na moldura da arte":`a frase “${String(it.text).split("\n")[0].slice(0,18)}”`;
@@ -515,7 +559,8 @@ async function checks(){const L=[],m=PXMM*5,ok=t=>L.push(["✔",t]),warn=t=>L.pu
     if(bad){L.push(["✖",`${bad} foto(s) com o original alterado. Exportação bloqueada.`]);L.blocked=true}
     else ok(`${ph.length} foto(s) original(is) verificada(s): pixels idênticos ao arquivo recebido (assinatura conferida). Inseridas por camadas, sem geração de IA.`)}
   const adj=ph.map(i=>i.img||i.photo).filter(p=>p.adj.b!==100||p.adj.c!==100||p.adj.s!==100);if(adj.length)ok(`${adj.length} foto(s) com ajuste leve de luz/cor (original guardado).`);
-  const empty=items.filter(i=>(i.type==="frame"||i.type==="slot")&&!i.photo);if(empty.length)warn(`${empty.length} moldura(s) sem foto: o interior sai vazio, mostrando o fundo.`);
+  const empty=items.filter(i=>i.type==="frame"&&!i.photo);if(empty.length)warn(`${empty.length} moldura(s) sem foto: o interior sai vazio, mostrando o fundo.`);
+  const open=items.filter(i=>i.type==="slot"&&!i.photo);if(open.length)L.push(["·",`${open.length} miolo(s) de moldura sem foto: saem transparentes no PNG.`]);
   const cut=items.filter(i=>{const b=bbox(i);return b.x0<0||b.y0<0||b.x1>bg.width||b.y1>bg.height});cut.forEach(i=>warn(`Elemento cortado na borda: ${label(i)}.`));
   items.filter(i=>!cut.includes(i)).filter(i=>{const b=bbox(i);return b.x0<m||b.y0<m||b.x1>bg.width-m||b.y1>bg.height-m}).forEach(i=>warn(`Fora da margem de segurança (5 mm): ${label(i)}.`));
   if(!items.some(i=>i.type==="text"))L.push(["·","Nenhuma frase na arte. Confira se era isso mesmo."]);else ok("Revise a grafia das frases antes de imprimir.");
@@ -528,7 +573,7 @@ $("chkGo").onclick=async()=>{const b=await finalBlob(),a=$("dlA");a.href=URL.cre
 try{if(navigator.canShare&&navigator.canShare({files:[new File([new Blob(["x"])],"t.png",{type:"image/png"})]}))$("chkShare").hidden=false}catch(e){}
 $("chkShare").onclick=async()=>{const b=await finalBlob();try{await navigator.share({files:[new File([b],"arte-caneca-lety.png",{type:"image/png"})]})}catch(e){}};
 undoBtns();
-if(location.hostname==="localhost")window.__m={get items(){return items}};
+if(location.hostname==="localhost")window.__m={get items(){return items},detectSlot,findAllSlots};
 </script>
 </body>
 </html>
