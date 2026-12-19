@@ -170,6 +170,8 @@ input[type=range]{width:100%;accent-color:var(--acc)}
           <label class="sl" for="kSmooth"><span>Suavizar contorno</span><span id="kSmoothV"></span></label><input id="kSmooth" type="range" min="0" max="3" step="1" value="1">
           <label class="sl" for="kClean"><span>Limpar sujeiras e pontinhos</span><span id="kCleanV"></span></label><input id="kClean" type="range" min="0" max="10" step="1" value="2">
           <label class="chk"><input type="checkbox" id="kLines" checked> Apagar as linhas do caderno</label>
+          <label class="chk"><input type="checkbox" id="kFill" checked> Preencher falhas da caneta dentro do traço</label>
+          <label class="chk"><input type="checkbox" id="kPen" checked> Apagar rascunho a lápis por baixo da caneta</label>
           <label class="chk"><input type="checkbox" id="kEdge" checked> Ignorar o que encosta na borda da foto (beira do papel, mesa)</label>
           <div class="g2 mt"><input id="kCol" class="in" type="color" value="#1b1b1b" aria-label="Cor do traço"><label class="chk" style="margin:0"><input type="checkbox" id="kOrig"> Cor original da tinta</label></div>
           <button class="btn sm mt" id="kDl" type="button">⬇ Baixar só a assinatura (PNG transparente)</button>
@@ -252,7 +254,7 @@ async function sig(c){const d=c.getContext("2d").getImageData(0,0,c.width,c.heig
 function newPhoto(src){const p={src,cut:null,cutBox:null,useCut:false,adj:{b:100,c:100,s:100},_k:"",_c:null,busy:false,sig:null};sig(src).then(h=>p.sig=h);return p}
 // ---------- assinatura / caligrafia (processamento determinístico, sem IA) ----------
 function newInk(src){const k={src,sig:null};sig(src).then(h=>k.sig=h);return k}
-const INK0={sens:50,thick:0,smooth:1,clean:2,lines:true,edge:true,col:"#1b1b1b",orig:false};
+const INK0={sens:50,thick:0,smooth:1,clean:2,lines:true,pencil:true,fill:true,edge:true,col:"#1b1b1b",orig:false};
 function boxBlur(a,w,h,r){if(r<1)return a;const t=new Float32Array(a.length),o=new Float32Array(a.length),n=2*r+1;
   for(let y=0;y<h;y++){let s=0;const R=y*w;for(let i=-r;i<=r;i++)s+=a[R+Math.min(w-1,Math.max(0,i))];
     for(let x=0;x<w;x++){t[R+x]=s/n;s+=a[R+Math.min(w-1,x+r+1)]-a[R+Math.max(0,x-r)]}}
@@ -281,18 +283,23 @@ function inkProcess(src,o){
    if(any){const nd=morph(np,w,h,12*u,true);for(let i=0;i<N;i++)if(nd[i])d[i]=0}}
   // 3) limiar pelo ruído do papel (mediana + desvio) e sensibilidade
   const H=new Float64Array(256);for(let i=0;i<N;i++)H[Math.min(255,d[i]|0)]++;const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>=N*f)return i}return 255};
-  const med=q(.5),noise=Math.max(1.5,(q(.75)-q(.25))/1.35),th=Math.max(6,(med+4.5*noise+4)*Math.pow(2,(50-o.sens)/40)),t0=th*.75,t1=th*1.6;
-  // 4) linhas do caderno (e margem): acha traços retos que atravessam a folha e desconta só a tinta da linha,
-  //    assim a letra que passa por cima continua inteira
-  if(o.lines){const lo=t0*.55;
-    const lines=(len,cnt,idx,minRun,need,band)=>{const run=new Uint8Array(N),cov=new Int32Array(len);let have=0;const runsBy=[];
-      for(let A=0;A<cnt;A++){const R=[];let st=-1;for(let k=0;k<=len;k++){const v=k<len&&d[idx(A,k)]>lo;if(v&&st<0)st=k;if(!v&&st>=0){if(k-st>minRun)R.push([st,k]);st=-1}}runsBy.push(R)}
+  const med=q(.5),noise=Math.max(1.5,(q(.75)-q(.25))/1.35),th=Math.max(6,(med+4.5*noise+4)*Math.pow(2,(50-o.sens)/40));let t0=th*.75,t1=th*1.6;
+  // 4) linhas do caderno (e margem): só traços FINOS e retos que atravessam boa parte da folha.
+  //    Desconta só a tinta da linha; letra grossa ou que cruza a linha fica intacta.
+  if(o.lines){const lo=t0*.55,thin=Math.max(4*u,Math.round(Math.min(w,h)*.009));
+    const lines=(len,cnt,idx,minRun,need,band)=>{const runsBy=[],cov=new Int32Array(len);let have=0;
+      const thinAt=(A,k)=>{let n=1;for(let j=1;j<=thin&&A-j>=0&&d[idx(A-j,k)]>lo;j++)n++;for(let j=1;j<=thin&&A+j<cnt&&d[idx(A+j,k)]>lo;j++)n++;return n<=thin};
+      for(let A=0;A<cnt;A++){const R=[];let st=-1;for(let k=0;k<=len;k++){const v=k<len&&d[idx(A,k)]>lo&&thinAt(A,k);if(v&&st<0)st=k;if(!v&&st>=0){if(k-st>minRun)R.push([st,k]);st=-1}}runsBy.push(R)}
       const add=(A,sg)=>{if(A<0||A>=cnt)return;for(const [a0,a1] of runsBy[A])for(let k=a0;k<a1;k++){if(sg>0){if(!cov[k]++)have++}else if(!--cov[k])have--}};
-      for(let A=0;A<=band;A++)add(A,1);
-      for(let A=0;A<cnt;A++){if(have>=len*need)for(const [a0,a1] of runsBy[A]){const hist=[];for(let k=a0;k<a1;k++)hist.push(d[idx(A,k)]);hist.sort((p,q)=>p-q);const lv=hist[hist.length>>1];
-          for(let k=a0;k<a1;k++){const i=idx(A,k);d[i]=Math.max(0,d[i]-lv)}}
-        add(A+band+1,1);add(A-band,-1)}};
-    lines(w,h,(y,xx)=>y*w+xx,w*.06,.35,5*u);lines(h,w,(xx,y)=>y*w+xx,h*.06,.35,5*u)}
+      for(let A=0;A<=band;A++)add(A,1);const hits=[];
+      for(let A=0;A<cnt;A++){if(have>=len*need)hits.push(A);add(A+band+1,1);add(A-band,-1)}
+      for(const A of hits)for(const [a0,a1] of runsBy[A]){const hs=[];for(let k=a0;k<a1;k++)hs.push(d[idx(A,k)]);hs.sort((p,q)=>p-q);const lv=hs[hs.length>>1];
+        for(let k=a0;k<a1;k++){const i=idx(A,k);d[i]=Math.max(0,d[i]-lv*1.1)}}};
+    lines(w,h,(y,xx)=>y*w+xx,w*.04,.5,5*u);lines(h,w,(xx,y)=>y*w+xx,h*.04,.5,5*u)}
+  // nível da tinta "de verdade": borda do traço fica na metade da tinta (traço fiel, sem engordar);
+  // com "rascunho a lápis" ligado, o que é bem mais claro que a caneta some
+  {const v=[];for(let i=0;i<N;i+=3)if(d[i]>t1)v.push(d[i]);if(v.length>200){v.sort((p,q)=>p-q);const lvl=v[Math.floor(v.length*.6)],f=o.pencil?[.46,.72]:[.3,.55];
+    t0=Math.max(t0,lvl*f[0]*Math.pow(2,(50-o.sens)/60));t1=Math.max(t1,lvl*f[1]*Math.pow(2,(50-o.sens)/60),t0+4)}}
   let a=new Float32Array(N);for(let i=0;i<N;i++)a[i]=Math.min(1,Math.max(0,(d[i]-t0)/(t1-t0)));
   // 5) pedaços: tira sujeira pequena e o que encosta na borda
   const lab=new Int32Array(N).fill(-1),stack=new Int32Array(N),drop=[];let nl=0;const minA=(o.clean*u*2.2)**2;
@@ -306,6 +313,15 @@ function inkProcess(src,o){
       if(!near||kill[i])a[i]=0}}
   // só fica o contorno suave em volta de traço de verdade (tira o "chuvisco" claro)
   {const core=new Float32Array(N);for(let i=0;i<N;i++)core[i]=a[i]>=.5&&!kill[i]?1:0;const near=morph(core,w,h,2*u,true);for(let i=0;i<N;i++)if(!near[i])a[i]=0}
+  // falhas da caneta: buraquinhos/fendas claras DENTRO do traço (área pequena, cercada de tinta) viram tinta
+  if(o.fill!==false){const maxH=(Math.max(w,h)*.009)**2,seen=new Uint8Array(N);
+    for(let i=0;i<N;i++){if(seen[i]||a[i]>=.5)continue;let sp=0,edge=false;stack[sp++]=i;seen[i]=1;const mem=[];
+      while(sp){const j=stack[--sp];mem.push(j);const yy=(j/w)|0,xx=j-yy*w;if(xx===0||yy===0||xx===w-1||yy===h-1)edge=true;
+        if(mem.length>maxH){edge=true}
+        for(const k of [j-1,j+1,j-w,j+w]){if(k<0||k>=N)continue;const ky=(k/w)|0;if(Math.abs((k-ky*w)-xx)>1)continue;if(!seen[k]&&a[k]<.5){seen[k]=1;stack[sp++]=k}}}
+      if(!edge)for(const j of mem){a[j]=1;seen[j]=2}}
+    const fm=new Float32Array(N);let anyF=0;for(let i=0;i<N;i++)if(seen[i]===2){fm[i]=1;anyF=1}
+    if(anyF){const fd=morph(fm,w,h,2*u,true);for(let i=0;i<N;i++)if(fd[i]&&a[i]>.2)a[i]=1}}
   // 6) espessura
   if(o.thick)a=morph(a,w,h,Math.abs(o.thick)*u,o.thick>0);
   // 7) recorta na área do traço e pinta
@@ -592,7 +608,7 @@ function syncSel(){if(!sel)return;const t=sel.type,p=curPhoto();
   $("selTitle").textContent=t==="ink"?"Assinatura / caligrafia":t==="photo"?"Foto original":t==="frame"?"Moldura":t==="slot"?"Moldura da arte":"Frase";
   $("pPhoto").hidden=t!=="photo";$("pFrame").hidden=t!=="frame"&&t!=="slot";$("frOnly").hidden=t!=="frame";$("frPanL").hidden=t!=="frame";$("slotHint").hidden=t!=="slot";$("pText").hidden=t!=="text";$("pAdj").hidden=!p;$("pSize").hidden=t!=="photo"&&t!=="ink";$("pInk").hidden=t!=="ink";
   if(t==="ink"){const o=sel.ko;$("kSens").value=o.sens;$("kSensV").textContent=o.sens+"%";$("kThick").value=o.thick;$("kThickV").textContent=(o.thick>0?"+":"")+o.thick;$("kSmooth").value=o.smooth;$("kSmoothV").textContent=["não","leve","médio","forte"][o.smooth];
-    $("kClean").value=o.clean;$("kCleanV").textContent=o.clean?o.clean:"não";$("kLines").checked=o.lines;$("kEdge").checked=o.edge;$("kCol").value=o.col;$("kOrig").checked=o.orig;$("kCol").disabled=o.orig;
+    $("kClean").value=o.clean;$("kCleanV").textContent=o.clean?o.clean:"não";$("kLines").checked=o.lines;$("kPen").checked=o.pencil!==false;$("kFill").checked=o.fill!==false;$("kEdge").checked=o.edge;$("kCol").value=o.col;$("kOrig").checked=o.orig;$("kCol").disabled=o.orig;
     $("rSize").value=Math.round(sel.s/inkBase(sel)*100);const d=dims(sel);$("rSizeV").textContent=fmtCm(d.w)+" × "+fmtCm(d.h)+" cm"}
   if(t==="photo"){$("cutBtn").textContent=p.busy?"Recortando…":p.cut?(p.useCut?"Usar com fundo":"Usar sem fundo"):"Remover fundo";$("cutBtn").disabled=p.busy;$("shadow").checked=sel.shadow;
     $("rSize").value=Math.round(sel.s/photoBase(sel)*100);const d=dims(sel);$("rSizeV").textContent=fmtCm(d.w)+" × "+fmtCm(d.h)+" cm"}
@@ -607,7 +623,7 @@ live("rSize",t=>{sel.s=(sel.type==="ink"?inkBase(sel):photoBase(sel))*t.value/10
 function inkSet(key,v){if(!sel||sel.type!=="ink")return;const before=dims(sel);sel.ko={...sel.ko,[key]:v};const c=inkCanvas(sel);if(c._empty)msg("Com esse ajuste não sobrou traço. Aumente \"Pegar traços fracos\".");
   else{const k=before.h/(c.height*sel.s);if(key!=="col"&&key!=="orig"&&isFinite(k)&&Math.abs(k-1)>.02)sel.s*=k}syncSel();layers();draw();commit()}
 [["kSens","sens"],["kThick","thick"],["kSmooth","smooth"],["kClean","clean"]].forEach(([id,key])=>{$(id).oninput=e=>{const o=$(id+"V");if(o)o.textContent=e.target.value};$(id).onchange=e=>inkSet(key,+e.target.value)});
-$("kLines").onchange=e=>inkSet("lines",e.target.checked);$("kEdge").onchange=e=>inkSet("edge",e.target.checked);$("kOrig").onchange=e=>inkSet("orig",e.target.checked);
+$("kLines").onchange=e=>inkSet("lines",e.target.checked);$("kPen").onchange=e=>inkSet("pencil",e.target.checked);$("kFill").onchange=e=>inkSet("fill",e.target.checked);$("kEdge").onchange=e=>inkSet("edge",e.target.checked);$("kOrig").onchange=e=>inkSet("orig",e.target.checked);
 $("kCol").oninput=e=>{if(sel&&sel.type==="ink"){sel.ko={...sel.ko,col:e.target.value};draw()}};$("kCol").onchange=e=>inkSet("col",e.target.value);
 $("kDl").onclick=async()=>{if(!sel||sel.type!=="ink")return;const c=inkCanvas(sel),b=await withDpi(await new Promise(r=>c.toBlob(r,"image/png")),300),a=$("dlA");a.href=URL.createObjectURL(b);a.download="assinatura-lapidada.png";a.click()};
 live("rRot",t=>sel.r=t.value*Math.PI/180);
