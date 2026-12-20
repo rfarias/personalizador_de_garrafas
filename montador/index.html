@@ -57,6 +57,7 @@ label.sl{display:flex;justify-content:space-between;font-size:12.5px;color:var(-
 input[type=range]{width:100%;accent-color:var(--acc)}
 .chk{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-top:10px}
 .chk input{width:18px;height:18px;accent-color:var(--acc);flex:none}
+.vec{margin-top:12px;padding:10px;border:1px dashed rgba(199,156,94,.7);border-radius:10px}.vprev{display:block;width:100%;max-height:140px;object-fit:contain;background:#fff;border-radius:8px;margin-top:8px;padding:6px}
 .ask{margin-top:10px}.askrow{display:flex;gap:8px;align-items:stretch}.askrow textarea{flex:1;resize:vertical;min-height:48px;font-size:15px}.askrow .btn{width:auto;padding:0 18px}
 #askOut b{color:var(--acc)}
 .hint{font-size:12px;color:var(--mut);line-height:1.4;margin:8px 0 0}
@@ -182,6 +183,17 @@ input[type=range]{width:100%;accent-color:var(--acc)}
           <label class="chk"><input type="checkbox" id="kEdge" checked> Ignorar o que encosta na borda da foto (beira do papel, mesa)</label>
           <div class="g2 mt"><input id="kCol" class="in" type="color" value="#1b1b1b" aria-label="Cor do traço"><label class="chk" style="margin:0"><input type="checkbox" id="kOrig"> Cor original da tinta</label></div>
           <button class="btn sm mt" id="kDl" type="button">⬇ Baixar só a assinatura (PNG transparente)</button>
+          <div class="vec">
+            <b>Gravação a laser (garrafa)</b>
+            <div class="g2 mt"><label class="sl" for="vW" style="margin:0;align-self:center"><span>Largura da gravação (mm)</span></label><input id="vW" class="in" type="number" min="10" max="250" step="1" value="60"></div>
+            <button class="btn sm mt" id="vGo" type="button">✏️ Vetorizar</button>
+            <div id="vOut" hidden>
+              <img id="vImg" alt="Prévia do vetor" class="vprev">
+              <p class="hint" id="vInfo"></p>
+              <div class="g2"><button class="btn sm" id="vSvg" type="button">⬇ SVG</button><button class="btn sm" id="vDxf" type="button">⬇ DXF</button></div>
+              <p class="hint">Contorno fechado e preenchido em preto, no tamanho real. SVG serve para LightBurn, CorelDRAW, Illustrator e EzCad3; DXF serve para EzCad2 e a maioria das máquinas a laser de fibra.</p>
+            </div>
+          </div>
         </div>
         <div id="pFrame">
           <div id="frOnly"><div class="g2"><div><label class="sl" for="fwI"><span>Largura (cm)</span></label><input id="fwI" class="in" type="number" step="0.1" min="1"></div><div><label class="sl" for="fhI"><span>Altura (cm)</span></label><input id="fhI" class="in" type="number" step="0.1" min="1"></div></div>
@@ -616,7 +628,7 @@ function layers(){const L=$("layers");L.innerHTML="";
     if(t){const i=document.createElement("img");i.src=t;i.alt="";b.appendChild(i)}else b.textContent=it.type==="frame"?"▢ moldura":it.type==="slot"?"📍 espaço":"T "+String(it.text).split("\n")[0].slice(0,8);
     if(it.img&&it.img.busy){const i=document.createElement("i");i.textContent="recortando…";b.appendChild(i)}
     b.onclick=()=>{select(it);draw()};L.appendChild(b)})}
-function select(it){sel=it;$("selBox").hidden=!it;syncSel();layers()}
+function select(it){if(it!==sel&&$("vOut"))$("vOut").hidden=true;sel=it;$("selBox").hidden=!it;syncSel();layers()}
 function curPhoto(){return sel?(sel.type==="photo"?sel.img:(sel.type==="frame"||sel.type==="slot")?sel.photo:null):null}
 function photoBase(it){const c=photoCanvas(it.img);return Math.min(bg.height*.8/c.height,bg.width*.4/c.width)}
 function syncSel(){if(!sel)return;const t=sel.type,p=curPhoto();
@@ -635,7 +647,7 @@ function syncSel(){if(!sel)return;const t=sel.type,p=curPhoto();
   $("rRot").disabled=t==="slot";$("dup").disabled=t==="slot";$("center").disabled=t==="slot";$("front").disabled=$("back").disabled=false;$("rRot").value=Math.round(sel.r*180/Math.PI);$("rRotV").textContent=$("rRot").value+"°"}
 const live=(id,fn)=>{$(id).oninput=e=>{if(!sel)return;fn(e.target);draw();syncSel()};$(id).onchange=()=>{commit();layers()}};
 live("rSize",t=>{sel.s=(sel.type==="ink"?inkBase(sel):photoBase(sel))*t.value/100});
-function inkSet(key,v){if(!sel||sel.type!=="ink")return;const before=dims(sel);sel.ko={...sel.ko,[key]:v};const c=inkCanvas(sel);if(c._empty)msg("Com esse ajuste não sobrou traço. Aumente \"Pegar traços fracos\".");
+function inkSet(key,v){if(!sel||sel.type!=="ink")return;$("vOut").hidden=true;const before=dims(sel);sel.ko={...sel.ko,[key]:v};const c=inkCanvas(sel);if(c._empty)msg("Com esse ajuste não sobrou traço. Aumente \"Pegar traços fracos\".");
   else{const k=before.h/(c.height*sel.s);if(key!=="col"&&key!=="orig"&&isFinite(k)&&Math.abs(k-1)>.02)sel.s*=k}syncSel();layers();draw();commit()}
 [["kSens","sens"],["kThick","thick"],["kSmooth","smooth"],["kClean","clean"]].forEach(([id,key])=>{$(id).oninput=e=>{const o=$(id+"V");if(o)o.textContent=e.target.value};$(id).onchange=e=>inkSet(key,+e.target.value)});
 $("kLines").onchange=e=>inkSet("lines",e.target.checked);$("kPen").onchange=e=>inkSet("pencil",e.target.checked);$("kFill").onchange=e=>inkSet("fill",e.target.checked);$("kEdge").onchange=e=>inkSet("edge",e.target.checked);$("kOrig").onchange=e=>inkSet("orig",e.target.checked);
@@ -686,6 +698,38 @@ function up(e){ptrs.delete(e.pointerId);if(drag&&(!ptrs.size||drag.pinch)){drag=
 cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
 cv.addEventListener("wheel",e=>{if(!sel)return;e.preventDefault();const k=e.deltaY<0?1.05:1/1.05;if(sel.type==="photo"||sel.type==="ink")sel.s*=k;else if(sel.type==="slot"){sel.z=Math.max(1,Math.min(4,sel.z*k))}else if(sel.type==="frame"){if(sel.photo&&$("frPan").checked)sel.z=Math.max(1,Math.min(4,sel.z*k));else{sel.w*=k;sel.h*=k}}else sel.size*=k;syncSel();draw();clearTimeout(cv._t);cv._t=setTimeout(commit,400)},{passive:false});
 
+// ---------- vetorização para gravação a laser (Potrace; segue fiel o contorno do traço lapidado) ----------
+let PT=null,vec=null;
+async function vetorizar(it,mmW){if(!PT){const m=await import("./potrace.js");await m.init();PT=m.potrace}
+  const c=inkCanvas(it),k=Math.max(1,Math.min(3,2000/c.width)),W=Math.round(c.width*k),H=Math.round(c.height*k);
+  const t=document.createElement("canvas");t.width=W;t.height=H;const x=t.getContext("2d",{willReadFrequently:true});x.imageSmoothingQuality="high";x.drawImage(c,0,0,W,H);
+  const D=x.getImageData(0,0,W,H);for(let i=0;i<W*H;i++){const v=D.data[i*4+3]>=128?0:255;D.data[i*4]=D.data[i*4+1]=D.data[i*4+2]=v;D.data[i*4+3]=255}x.putImageData(D,0,0);
+  const svg=await PT(t,{turdsize:Math.round(6*k*k),turnpolicy:4,alphamax:1,opticurve:1,opttolerance:.2,pathonly:false,extractcolors:false,posterizelevel:2,posterizationalgorithm:0});
+  // potrace devolve coordenadas ×10 e y invertido: converte para subcaminhos absolutos em px
+  const subs=[];for(const m of svg.matchAll(/<path d="([^"]+)"/g)){const tk=m[1].match(/[MmLlCcZz]|-?[\d.]+/g);let i=0,cmd="",cx=0,cy=0,cur=null;
+    const num=()=>+tk[i++];
+    while(i<tk.length){if(/[A-Za-z]/.test(tk[i]))cmd=tk[i++];
+      if(cmd==="M"||cmd==="m"){const a=num(),b=num();if(cmd==="m"){cx+=a;cy+=b}else{cx=a;cy=b}cur={st:[cx,cy],seg:[]};subs.push(cur);cmd=cmd==="m"?"l":"L"}
+      else if(cmd==="L"||cmd==="l"){const a=num(),b=num();const n=cmd==="l"?[cx+a,cy+b]:[a,b];cur.seg.push(["L",n]);[cx,cy]=n}
+      else if(cmd==="C"||cmd==="c"){const v=[num(),num(),num(),num(),num(),num()];const r=cmd==="c"?[cx,cy]:[0,0];const p1=[v[0]+r[0],v[1]+r[1]],p2=[v[2]+r[0],v[3]+r[1]],p3=[v[4]+r[0],v[5]+r[1]];cur.seg.push(["C",p1,p2,p3]);[cx,cy]=p3}
+      else if(cmd==="Z"||cmd==="z"){[cx,cy]=cur.st;cmd=""}else i++}}
+  const mm=mmW/W,hmm=H*mm,P=q=>[q[0]*.1*mm,(H-q[1]*.1)*mm];
+  return{subs,P,wmm:mmW,hmm,W,H}}
+function vecSvg(v){const f=n=>+n.toFixed(3),d=v.subs.map(s=>{const a=v.P(s.st);return"M"+f(a[0])+" "+f(a[1])+s.seg.map(g=>g[0]==="L"?"L"+v.P(g[1]).map(f).join(" "):"C"+[g[1],g[2],g[3]].map(q=>v.P(q).map(f).join(" ")).join(" ")).join("")+"Z"}).join("");
+  return`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${f(v.wmm)}mm" height="${f(v.hmm)}mm" viewBox="0 0 ${f(v.wmm)} ${f(v.hmm)}"><path fill="#000" fill-rule="evenodd" d="${d}"/></svg>`}
+function vecDxf(v){const L=["0","SECTION","2","HEADER","9","$INSUNITS","70","4","0","ENDSEC","0","SECTION","2","ENTITIES"],f=n=>n.toFixed(4);
+  for(const s of v.subs){const pts=[v.P(s.st)];let c=s.st;for(const g of s.seg){if(g[0]==="L"){pts.push(v.P(g[1]));c=g[1]}else{const [p1,p2,p3]=[g[1],g[2],g[3]],n=Math.max(4,Math.min(24,Math.round(Math.hypot(p3[0]-c[0],p3[1]-c[1])*.1*v.wmm/v.W/.4)));
+      for(let k=1;k<=n;k++){const t=k/n,u=1-t,q=[u*u*u*c[0]+3*u*u*t*p1[0]+3*u*t*t*p2[0]+t*t*t*p3[0],u*u*u*c[1]+3*u*u*t*p1[1]+3*u*t*t*p2[1]+t*t*t*p3[1]];pts.push(v.P(q))}c=p3}}
+    L.push("0","POLYLINE","8","GRAVACAO","66","1","70","1","10","0","20","0","30","0");for(const q of pts)L.push("0","VERTEX","8","GRAVACAO","10",f(q[0]),"20",f(v.hmm-q[1]),"30","0");L.push("0","SEQEND","8","GRAVACAO")}
+  L.push("0","ENDSEC","0","EOF");return L.join("\r\n")}
+const baixar=(txt,tipo,nome)=>{const a=$("dlA");a.href=URL.createObjectURL(new Blob([txt],{type:tipo}));a.download=nome;a.click()};
+$("vGo").onclick=async()=>{if(!sel||sel.type!=="ink")return;const mmW=Math.max(10,Math.min(250,+$("vW").value||60));$("vGo").disabled=true;$("vGo").textContent="Vetorizando…";
+  try{vec=await vetorizar(sel,mmW);const svg=vecSvg(vec);$("vImg").src=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));
+    $("vInfo").textContent=`${String(vec.wmm.toFixed(0))} × ${String(vec.hmm.toFixed(1)).replace(".",",")} mm · ${vec.subs.length} contornos fechados`;$("vOut").hidden=false;vec.svg=svg}
+  catch(e){msg("Não consegui vetorizar: "+e.message)}$("vGo").disabled=false;$("vGo").textContent="✏️ Vetorizar de novo"};
+$("vSvg").onclick=()=>vec&&baixar(vec.svg,"image/svg+xml","assinatura-laser.svg");
+$("vDxf").onclick=()=>vec&&baixar(vecDxf(vec),"application/dxf","assinatura-laser.dxf");
+
 // ---------- assistente (instrução em texto → ações nas ferramentas; a IA nunca gera pixels) ----------
 const cm=px=>Math.round(px/PXCM*100)/100,TIPO={photo:"foto",frame:"moldura",slot:"moldura_da_arte",text:"frase",ink:"caligrafia"};
 function estado(){const f=fmtSize();return{arte:{largura_cm:cm(bg.width),altura_cm:cm(bg.height),formato:$("fmt").value,fundo:bgColor?("liso "+bgColor):bgSrc?"arte do ChatGPT":"branco",esbranquicar_bordas:$("fade").checked},
@@ -718,6 +762,7 @@ const esc=t=>String(t).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[
 $("askGo").onclick=pedir;$("askTx").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&innerWidth>=960){e.preventDefault();pedir()}});
 async function aplicar(acoes){const feitos=[],byId=id=>items.find(i=>i.id===id),X=v=>v*PXCM;let mudou=false;
   for(const {nome,args:a} of acoes){try{const it=a.id!=null?byId(a.id):null;
+    if(nome==="vetorizar_para_laser"&&it&&it.type==="ink"){sel=it;$("selBox").hidden=false;syncSel();$("vW").value=Math.round(a.largura_mm);await $("vGo").onclick();feitos.push("vetor gerado");continue}
     if(nome==="desfazer"){for(let k=0;k<(a.vezes||1);k++)$("undo").click();feitos.push("desfeito");continue}
     if(nome==="ajustar_caligrafia"&&it&&it.type==="ink"){const m={pegar_tracos_fracos:"sens",espessura:"thick",suavizar:"smooth",limpar_sujeira:"clean",apagar_linhas_caderno:"lines",apagar_rascunho_lapis:"pencil",preencher_falhas:"fill",ignorar_bordas_da_foto:"edge",cor:"col",cor_original_da_tinta:"orig"};
       const before=dims(it).h,ko={...it.ko};for(const [k,v] of Object.entries(a))if(m[k])ko[m[k]]=v;it.ko=ko;const c=inkCanvas(it);if(!c._empty&&!("cor" in a&&Object.keys(a).length===2))it.s*=before/(c.height*it.s);mudou=true;feitos.push("caligrafia ajustada")}

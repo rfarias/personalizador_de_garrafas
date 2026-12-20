@@ -75,6 +75,8 @@ const TOOLS = [
     input_schema: { type: "object", properties: {
       padrao: { type: "string", enum: ["23x9.5", "23x10", "23x7", "23x6", "original"] },
       largura_cm: { type: "number" }, altura_cm: { type: "number" } } } },
+  { name: "vetorizar_para_laser", description: "Gera o vetor (SVG/DXF) de uma caligrafia para gravação a laser na garrafa, com a largura final em mm. Depois a pessoa baixa pelos botões.",
+    input_schema: { type: "object", required: ["id", "largura_mm"], properties: { id: { type: "integer" }, largura_mm: { type: "number", minimum: 10, maximum: 250 } } } },
   { name: "desfazer", description: "Desfaz as últimas alterações.",
     input_schema: { type: "object", properties: { vezes: { type: "integer", minimum: 1, maximum: 10 } } } },
 ];
