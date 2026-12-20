@@ -57,6 +57,8 @@ label.sl{display:flex;justify-content:space-between;font-size:12.5px;color:var(-
 input[type=range]{width:100%;accent-color:var(--acc)}
 .chk{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-top:10px}
 .chk input{width:18px;height:18px;accent-color:var(--acc);flex:none}
+.ask{margin-top:10px}.askrow{display:flex;gap:8px;align-items:stretch}.askrow textarea{flex:1;resize:vertical;min-height:48px;font-size:15px}.askrow .btn{width:auto;padding:0 18px}
+#askOut b{color:var(--acc)}
 .hint{font-size:12px;color:var(--mut);line-height:1.4;margin:8px 0 0}
 .msg{font-size:12.5px;color:var(--acc);min-height:1.1em;margin-top:6px;line-height:1.35}
 .layers{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px}
@@ -91,6 +93,11 @@ input[type=range]{width:100%;accent-color:var(--acc)}
         <button id="gBtn" type="button" aria-pressed="true">Guias</button>
       </div>
       <div class="dim" id="dim"></div>
+      <div class="ask" id="askBox" hidden>
+        <div class="askrow"><textarea id="askTx" class="in" rows="2" placeholder="Peça como no chat. Ex.: tira a linha embaixo do nome · deixa o traço mais fino · aumenta a frase e centraliza"></textarea>
+          <button class="btn pri" id="askGo" type="button">Fazer</button></div>
+        <div id="askOut" class="hint" aria-live="polite"></div>
+      </div>
       <div class="empty" id="empty"><b>1.</b> Escolha o formato (padrão: caneca panorâmica 23 × 9,5 cm).<br><b>2.</b> Coloque a arte de fundo do ChatGPT ou um fundo liso.<br><b>3.</b> Adicione molduras, fotos originais e frases.<br><b>4.</b> Confira e baixe em 300 dpi.</div>
     </div>
 
@@ -324,6 +331,14 @@ function inkProcess(src,o){
     if(anyF){const fd=morph(fm,w,h,2*u,true);for(let i=0;i<N;i++)if(fd[i]&&a[i]>.2)a[i]=1}}
   // 6) espessura
   if(o.thick)a=morph(a,w,h,Math.abs(o.thick)*u,o.thick>0);
+  // borracha (pedida na instrução): retângulos em coordenadas da foto; modo "finos" só tira traço fino (linha de apoio), poupando a letra grossa
+  if(o.erase&&o.erase.length){let thinT=0;
+    if(o.erase.some(r=>r.m==="finos")){const runs=[];for(let xx=0;xx<w;xx+=3){let st=-1;for(let y=0;y<=h;y++){const v=y<h&&a[y*w+xx]>=.5;if(v&&st<0)st=y;if(!v&&st>=0){runs.push(y-st);st=-1}}}
+      runs.sort((p,q)=>p-q);thinT=Math.max(2*u,(runs[runs.length>>1]||6)*.6)}
+    for(const r of o.erase){const X0=Math.max(0,Math.floor(r.x0*S)),X1=Math.min(w,Math.ceil(r.x1*S)),Y0=Math.max(0,Math.floor(r.y0*S)),Y1=Math.min(h,Math.ceil(r.y1*S));
+      if(r.m!=="finos"){for(let y=Y0;y<Y1;y++)for(let xx=X0;xx<X1;xx++)a[y*w+xx]=0;continue}
+      for(let xx=X0;xx<X1;xx++){let st=-1;for(let y=Math.max(0,Y0-Math.ceil(thinT*3));y<=Math.min(h,Y1+Math.ceil(thinT*3));y++){const v=y<h&&a[y*w+xx]>=.25;if(v&&st<0)st=y;
+        if(!v&&st>=0){if(y-st<=thinT&&y>Y0&&st<Y1)for(let k=Math.max(st-1,0);k<Math.min(y+1,h);k++)a[k*w+xx]=0;st=-1}}}}}
   // 7) recorta na área do traço e pinta
   let x0=w,y0=h,x1=-1,y1=-1;for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++)if(a[y*w+xx]>.05){if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(y<y0)y0=y;if(y>y1)y1=y}
   if(x1<0)return null;const pad=Math.round(Math.max(w,h)*.01);x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(w-1,x1+pad);y1=Math.min(h-1,y1+pad);
@@ -412,7 +427,7 @@ function buildBg(noCommit){
     items.forEach(it=>{if(it.type==="slot")return;it.x*=sx;it.y*=sy;if(it.type==="photo")it.s*=ss;if(it.type==="frame"){it.w*=ss;it.h*=ss}if(it.type==="text")it.size*=ss})}
   items=items.filter(it=>{if(it.type!=="slot")return true;if(bgColor||!bgSrc)return false;const pt=fromSrc(it.seed),r=detectSlot(pt.x,pt.y);if(r.err)return false;Object.assign(it,{x:r.x,y:r.y,w:r.w,h:r.h,mask:r.mask,_ck:""});return true});
   if(sel&&!items.includes(sel))sel=null;
-  cv.width=c.width;cv.height=c.height;cv.hidden=false;$("tools").hidden=false;$("empty").hidden=true;$("dl").disabled=false;
+  cv.width=c.width;cv.height=c.height;cv.hidden=false;$("tools").hidden=false;$("askBox").hidden=false;$("empty").hidden=true;$("dl").disabled=false;
   $("dim").textContent=f.print?`${String(+(f.wcm).toFixed(1)).replace(".",",")} × ${String(+(f.hcm).toFixed(1)).replace(".",",")} cm · ${f.w} × ${f.h} px · 300 dpi`:`${f.w} × ${f.h} px (tamanho original da arte)`;
   fit();draw();if(!noCommit)commit();
 }
@@ -670,6 +685,80 @@ cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;const p=t
 function up(e){ptrs.delete(e.pointerId);if(drag&&(!ptrs.size||drag.pinch)){drag=null;syncSel();commit()}}
 cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
 cv.addEventListener("wheel",e=>{if(!sel)return;e.preventDefault();const k=e.deltaY<0?1.05:1/1.05;if(sel.type==="photo"||sel.type==="ink")sel.s*=k;else if(sel.type==="slot"){sel.z=Math.max(1,Math.min(4,sel.z*k))}else if(sel.type==="frame"){if(sel.photo&&$("frPan").checked)sel.z=Math.max(1,Math.min(4,sel.z*k));else{sel.w*=k;sel.h*=k}}else sel.size*=k;syncSel();draw();clearTimeout(cv._t);cv._t=setTimeout(commit,400)},{passive:false});
+
+// ---------- assistente (instrução em texto → ações nas ferramentas; a IA nunca gera pixels) ----------
+const cm=px=>Math.round(px/PXCM*100)/100,TIPO={photo:"foto",frame:"moldura",slot:"moldura_da_arte",text:"frase",ink:"caligrafia"};
+function estado(){const f=fmtSize();return{arte:{largura_cm:cm(bg.width),altura_cm:cm(bg.height),formato:$("fmt").value,fundo:bgColor?("liso "+bgColor):bgSrc?"arte do ChatGPT":"branco",esbranquicar_bordas:$("fade").checked},
+  selecionado:sel?sel.id:null,
+  elementos:items.map((it,i)=>{const d=dims(it),o={id:it.id,tipo:TIPO[it.type],camada:i+1,centro_x_cm:cm(it.x),centro_y_cm:cm(it.y),largura_cm:cm(d.w),altura_cm:cm(d.h),giro_graus:Math.round(it.r*180/Math.PI)};
+    if(it.type==="text")Object.assign(o,{texto:it.text,fonte:it.font,cor:it.color,altura_letra_cm:cm(it.size*.7)});
+    if(it.type==="ink"){const k=it.ko;Object.assign(o,{ajustes:{pegar_tracos_fracos:k.sens,espessura:k.thick,suavizar:k.smooth,limpar_sujeira:k.clean,apagar_linhas_caderno:k.lines,apagar_rascunho_lapis:k.pencil!==false,preencher_falhas:k.fill!==false,ignorar_bordas_da_foto:k.edge,cor:k.col,cor_original_da_tinta:k.orig},borrachas:(k.erase||[]).length})}
+    const p=it.img||it.photo;if(p)Object.assign(o,{foto:{luz:p.adj.b,contraste:p.adj.c,saturacao:p.adj.s,sem_fundo:!!p.useCut}});
+    if(it.type==="frame")Object.assign(o,{formato:{sq:"quadrada",rd:"arredondada",ci:"circulo"}[it.shape],cor_borda:it.bCol,borda_mm:it.bW,tem_foto:!!it.photo});
+    if(it.type==="slot")o.tem_foto=!!it.photo;return o})}}
+function jpeg(c,max,grid){const k=Math.min(1,max/Math.max(c.width,c.height)),w=Math.round(c.width*k),h=Math.round(c.height*k),t=document.createElement("canvas");t.width=w;t.height=h;const x=t.getContext("2d");
+  x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(c,0,0,w,h);
+  if(grid){x.strokeStyle="rgba(220,40,60,.45)";x.fillStyle="rgba(200,30,50,.9)";x.lineWidth=1;x.font="11px sans-serif";
+    for(let i=0;i<=10;i++){const X=Math.round(i*w/10),Y=Math.round(i*h/10);x.beginPath();x.moveTo(X+.5,0);x.lineTo(X+.5,h);x.moveTo(0,Y+.5);x.lineTo(w,Y+.5);x.stroke();
+      if(i<10){x.fillText(i*10+"%",X+2,11);x.fillText(i*10+"%",2,Y+12)}}}
+  return t.toDataURL("image/jpeg",.82).split(",")[1]}
+function arteAtual(){const c=document.createElement("canvas");c.width=bg.width;c.height=bg.height;const x=c.getContext("2d");x.drawImage(bg,0,0);items.forEach(it=>drawItem(x,it,false));return c}
+const askHist=[];
+async function pedir(){const tx=$("askTx").value.trim();if(!tx||!bg)return;$("askGo").disabled=true;$("askOut").textContent="Pensando…";
+  try{const imgs=[{nome:"Arte inteira agora",b64:jpeg(arteAtual(),1100)}];
+    items.filter(i=>i.type==="ink").sort((a,b)=>(b===sel)-(a===sel)).slice(0,2).forEach(it=>imgs.push({nome:`Caligrafia id ${it.id} com grade (porcentagens)`,b64:jpeg(inkCanvas(it),1000,true)}));
+    const r=await fetch("api/comando",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({instrucao:tx,estado:estado(),imagens:imgs,historico:askHist})});
+    let j;try{j=await r.json()}catch(_){throw new Error(r.status===404?"o assistente ainda não está publicado":"resposta inválida ("+r.status+")")}
+    if(!r.ok)throw new Error(j.erro||r.status);
+    const feitos=await aplicar(j.acoes||[]);askHist.push({p:tx,r:j.texto||feitos.join("; ")});if(askHist.length>6)askHist.shift();
+    $("askOut").innerHTML="<b>✔</b> "+esc(j.texto||(feitos.length?"Feito.":"Não entendi o que mudar. Pode explicar de outro jeito?"));if(feitos.length)$("askTx").value=""}
+  catch(e){$("askOut").innerHTML="<b>✖</b> "+esc(e.message||String(e))}
+  $("askGo").disabled=false}
+const esc=t=>String(t).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+$("askGo").onclick=pedir;$("askTx").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&innerWidth>=960){e.preventDefault();pedir()}});
+async function aplicar(acoes){const feitos=[],byId=id=>items.find(i=>i.id===id),X=v=>v*PXCM;let mudou=false;
+  for(const {nome,args:a} of acoes){try{const it=a.id!=null?byId(a.id):null;
+    if(nome==="desfazer"){for(let k=0;k<(a.vezes||1);k++)$("undo").click();feitos.push("desfeito");continue}
+    if(nome==="ajustar_caligrafia"&&it&&it.type==="ink"){const m={pegar_tracos_fracos:"sens",espessura:"thick",suavizar:"smooth",limpar_sujeira:"clean",apagar_linhas_caderno:"lines",apagar_rascunho_lapis:"pencil",preencher_falhas:"fill",ignorar_bordas_da_foto:"edge",cor:"col",cor_original_da_tinta:"orig"};
+      const before=dims(it).h,ko={...it.ko};for(const [k,v] of Object.entries(a))if(m[k])ko[m[k]]=v;it.ko=ko;const c=inkCanvas(it);if(!c._empty&&!("cor" in a&&Object.keys(a).length===2))it.s*=before/(c.height*it.s);mudou=true;feitos.push("caligrafia ajustada")}
+    else if(nome==="apagar_area_caligrafia"&&it&&it.type==="ink"){const c=inkCanvas(it),r=c._crop,er=a.limpar?[]:[...(it.ko.erase||[])];
+      for(const z of a.areas||[]){const x0=Math.min(z.x0,z.x1),x1=Math.max(z.x0,z.x1),y0=Math.min(z.y0,z.y1),y1=Math.max(z.y0,z.y1);
+        er.push({x0:r.x+r.w*x0/100,x1:r.x+r.w*x1/100,y0:r.y+r.h*y0/100,y1:r.y+r.h*y1/100,m:z.modo==="finos"?"finos":"tudo"})}
+      it.ko={...it.ko,erase:er};const c2=inkCanvas(it);if(!c2._empty){const S=c.width/r.w,r2=c2._crop,dx=((r2.x+r2.w/2)-(r.x+r.w/2))*S*it.s,dy=((r2.y+r2.h/2)-(r.y+r.h/2))*S*it.s;
+        it.x+=dx*Math.cos(it.r)-dy*Math.sin(it.r);it.y+=dx*Math.sin(it.r)+dy*Math.cos(it.r)}
+      mudou=true;feitos.push("trecho apagado")}
+    else if(nome==="posicionar"&&it){const d=dims(it);
+      if(a.escala)scale(it,a.escala);if(a.largura_cm&&it.type!=="frame"&&it.type!=="slot")scale(it,X(a.largura_cm)/d.w);else if(a.altura_cm&&it.type!=="frame"&&it.type!=="slot")scale(it,X(a.altura_cm)/d.h);
+      if(it.type==="frame"){if(a.largura_cm)it.w=X(a.largura_cm);if(a.altura_cm)it.h=X(a.altura_cm)}
+      if(it.type!=="slot"){if(a.centro_x_cm!=null)it.x=X(a.centro_x_cm);if(a.centro_y_cm!=null)it.y=X(a.centro_y_cm);if(a.mover_x_cm)it.x+=X(a.mover_x_cm);if(a.mover_y_cm)it.y+=X(a.mover_y_cm);
+        if(a.centralizar==="horizontal"||a.centralizar==="ambos")it.x=bg.width/2;if(a.centralizar==="vertical"||a.centralizar==="ambos")it.y=bg.height/2;if(a.giro_graus!=null)it.r=a.giro_graus*Math.PI/180}
+      mudou=true;feitos.push("posição ajustada")}
+    else if(nome==="texto"){let t=it&&it.type==="text"?it:null;if(!t){t=addText(a.centro_x_cm!=null?X(a.centro_x_cm):undefined,a.centro_y_cm!=null?X(a.centro_y_cm):undefined,a.texto)}
+      if(a.texto!=null)t.text=a.texto;if(a.fonte){t.font=a.fonte;try{await document.fonts.load(`40px "${t.font}"`)}catch(_){}}if(a.cor)t.color=a.cor;if(a.altura_letra_cm)t.size=X(a.altura_letra_cm)/.7;
+      if(it){if(a.centro_x_cm!=null)t.x=X(a.centro_x_cm);if(a.centro_y_cm!=null)t.y=X(a.centro_y_cm)}sel=t;mudou=true;feitos.push("frase")}
+    else if(nome==="ajustar_foto"&&it){const p=it.img||it.photo;if(!p)continue;const k=v=>Math.max(70,Math.min(140,Math.round(v)));
+      if(a.restaurar_original){p.adj={b:100,c:100,s:100}}if(a.luz!=null)p.adj={...p.adj,b:k(a.luz)};if(a.contraste!=null)p.adj={...p.adj,c:k(a.contraste)};if(a.saturacao!=null)p.adj={...p.adj,s:k(a.saturacao)};
+      if(a.espelhar!=null&&it.type==="photo"&&(a.espelhar!==(it.flip<0)))it.flip*=-1;if(a.sombra!=null&&it.type==="photo")it.shadow=a.sombra;
+      if(a.zoom_na_moldura&&(it.type==="frame"||it.type==="slot"))it.z=Math.max(1,Math.min(4,a.zoom_na_moldura/100));
+      if(a.remover_fundo&&it.type==="photo"){if(p.cut){if(!p.useCut){const h=photoCanvas(p).height*it.s;p.useCut=true;it.s=h/photoCanvas(p).height}}else cutOut(p,()=>{it.s=it.s*p.src.height/p.cut.height*.85})}
+      mudou=true;feitos.push("foto ajustada")}
+    else if(nome==="moldura"){let f=it&&it.type==="frame"?it:null;if(!f){f=addFrame(a.centro_x_cm!=null?X(a.centro_x_cm):undefined,a.centro_y_cm!=null?X(a.centro_y_cm):undefined,a.largura_cm,a.altura_cm)}
+      else{if(a.largura_cm)f.w=X(a.largura_cm);if(a.altura_cm)f.h=X(a.altura_cm);if(a.centro_x_cm!=null)f.x=X(a.centro_x_cm);if(a.centro_y_cm!=null)f.y=X(a.centro_y_cm)}
+      if(a.formato)f.shape={quadrada:"sq",arredondada:"rd",circulo:"ci"}[a.formato]||f.shape;if(a.cor_borda)f.bCol=a.cor_borda;if(a.borda_mm!=null)f.bW=a.borda_mm;sel=f;mudou=true;feitos.push("moldura")}
+    else if(nome==="camada"&&it){if(a.acao==="selecionar")sel=it;else if(a.acao==="frente"){items=items.filter(i=>i!==it);items.push(it)}else if(a.acao==="tras"){items=items.filter(i=>i!==it);items.unshift(it)}
+      else if(a.acao==="duplicar"&&it.type!=="slot"){const n={...it,id:nextId++,x:it.x+bg.width*.03,y:it.y+bg.height*.03};items.push(n);sel=n}else if(a.acao==="remover"){items=items.filter(i=>i!==it);if(sel===it)sel=null}
+      mudou=true;feitos.push("camada")}
+    else if(nome==="fundo"){if(a.cor_lisa){$("plainColor").value=a.cor_lisa;$("plain").click()}
+      if(a.lados){const L={esquerda:"fL",direita:"fR",cima:"fT",baixo:"fB"};Object.values(L).forEach(id=>$(id).checked=a.lados.some(l=>L[l]===id))}
+      if(a.suavidade)$("fadeAmt").value=a.suavidade;if(a.esbranquicar_bordas!=null)$("fade").checked=a.esbranquicar_bordas;$("fadeBox").hidden=!$("fade").checked;
+      if(a.encaixe)$("bgFit").value=a.encaixe==="preencher"?"cover":"contain";buildBg(true);mudou=true;feitos.push("fundo")}
+    else if(nome==="formato"){if(a.largura_cm&&a.altura_cm){$("fmt").value="custom";$("cW").value=a.largura_cm;$("cH").value=a.altura_cm}
+      else if(a.padrao){$("fmt").value={"23x9.5":"230x95","23x10":"230x100","23x7":"230x70","23x6":"230x60",original:"orig"}[a.padrao]||$("fmt").value}
+      $("fmt").dispatchEvent(new Event("change"));mudou=true;feitos.push("formato")}
+  }catch(e){console.warn(nome,e)}}
+  if(mudou){if(sel&&!items.includes(sel))sel=null;$("selBox").hidden=!sel;syncSel();layers();draw();commit()}return feitos}
+function scale(it,k){if(!isFinite(k)||k<=0)return;if(it.type==="photo"||it.type==="ink")it.s*=k;else if(it.type==="frame"){it.w*=k;it.h*=k}else if(it.type==="text")it.size*=k}
+if(location.hostname==="localhost")setTimeout(()=>Object.assign(window.__m,{aplicar,estado,inkCanvas}),0);
 
 // ---------- conferência e exportação ----------
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
