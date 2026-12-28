@@ -1,4 +1,4 @@
-# Lety Canecas: site aberto para buscadores e assistentes
+# Lety Presentes: site aberto para buscadores e assistentes
 User-agent: OAI-SearchBot
 Allow: /
 
